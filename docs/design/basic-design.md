@@ -206,7 +206,7 @@ erDiagram
     }
     REPLY {
         string partitionKey "THREAD#threadId"
-        string sortKey "REPLY#createdAt#replyId"
+        string sortKey "REPLY#replyId（UUIDv7）"
         string body
         string authorId
         string authorName
@@ -216,7 +216,8 @@ erDiagram
 
 - 一覧（更新順）は GSI1 の降順、詳細は partition の Query で取得する。
 - 返信の追加とスレッドの `updatedAt` の更新は、1 つの transaction で行う。
-- スレッドを削除すると、その返信もすべて削除する。
+- スレッドを削除すると、その返信もすべて削除する。先にスレッドを見えなくしてから、返信、スレッドの順に消す。
+- 詳細は[詳細設計書](detail/posts-api.md)を参照。
 
 ### 5.2 インシデント table
 

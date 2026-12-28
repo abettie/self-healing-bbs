@@ -14,7 +14,8 @@ module "bbs_api" {
   reserved_concurrent_executions = var.bbs_api_reserved_concurrency
 
   environment = {
-    CONFIG_PATH = local.bbs_config_path
+    CONFIG_PATH      = local.bbs_config_path
+    POSTS_TABLE_NAME = aws_dynamodb_table.posts.name
   }
 }
 
@@ -46,6 +47,22 @@ data "aws_iam_policy_document" "bbs_api" {
       for suffix in ["", "/*"] :
       "arn:aws:ssm:${local.region}:${data.aws_caller_identity.current.account_id}:parameter${local.bbs_config_path}${suffix}"
     ]
+  }
+
+  statement {
+    actions = [
+      "dynamodb:GetItem",
+      "dynamodb:Query",
+      "dynamodb:PutItem",
+      "dynamodb:UpdateItem",
+      "dynamodb:DeleteItem",
+    ]
+    resources = [aws_dynamodb_table.posts.arn]
+  }
+
+  statement {
+    actions   = ["dynamodb:Query"]
+    resources = ["${aws_dynamodb_table.posts.arn}/index/gsi1"]
   }
 }
 

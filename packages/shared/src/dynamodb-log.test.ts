@@ -75,9 +75,20 @@ describe('logDynamoDbErrors', () => {
     );
   });
 
+  test('競合に他の理由が混ざる取り消しは出す', async () => {
+    const { document, logger } = setup(400, cancelled('TransactionConflict', 'ValidationError'));
+
+    await expect(document.send(transaction)).rejects.toThrow();
+
+    expect(logger.error).toHaveBeenCalledOnce();
+  });
+
   test.each([
     ['条件の不成立', { __type: 'ConditionalCheckFailedException' }],
     ['条件だけが理由の取り消し', cancelled('None', 'ConditionalCheckFailed', 'None')],
+    ['transaction の競合', { __type: 'TransactionConflictException' }],
+    ['競合が理由の取り消し', cancelled('None', 'TransactionConflict', 'None')],
+    ['条件の不成立と競合の混在', cancelled('ConditionalCheckFailed', 'TransactionConflict')],
   ])('%sは出さない', async (_, body) => {
     const { document, logger } = setup(400, body);
 

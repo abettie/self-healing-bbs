@@ -6,6 +6,7 @@ import { HTTPException } from 'hono/http-exception';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { captureOutput } from '../../../packages/shared/src/test-support';
 import { createApp } from './app';
+import type { PostStore } from './post-store';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -17,7 +18,12 @@ const call = async (
   { claims, body, base64 }: { claims?: object; body?: string; base64?: boolean } = {},
   setup: (app: ReturnType<typeof createApp>) => void = () => {},
 ) => {
-  const app = createApp({ logger: createLogger('test') });
+  // 投稿の経路は呼ばない
+  const app = createApp({
+    logger: createLogger('test'),
+    getSettings: () => Promise.reject(new Error('unused')),
+    store: {} as PostStore,
+  });
   app.get('/api/admin', requireAdmin, (c) => c.json({ ok: true }));
   setup(app);
   const event = {
