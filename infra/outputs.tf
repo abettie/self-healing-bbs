@@ -67,3 +67,8 @@ output "deploy_role_arn" {
   description = "GitHub の secret の DEPLOY_ROLE_ARN に登録する値"
   value       = aws_iam_role.deploy.arn
 }
+
+output "probe_function_name" {
+  description = "probe の関数名"
+  value       = module.probe.function_name
+}

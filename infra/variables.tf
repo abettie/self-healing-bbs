@@ -22,3 +22,10 @@ variable "bbs_api_reserved_concurrency" {
     error_message = "bbs_api_reserved_concurrency は 0 以上の整数で指定してください。"
   }
 }
+
+variable "monitoring_enabled" {
+  description = "外形監視の定期実行と障害のアラームを有効にする。外形監視用アカウントの登録と probe のデプロイが済むまで有効にしない"
+  type        = bool
+  default     = false
+  nullable    = false
+}
