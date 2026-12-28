@@ -1,9 +1,18 @@
 import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, test, vi } from 'vitest';
-import { authError, authModule, session } from './fake-auth';
-import { server } from './server';
-import { apiFailure, button, heading, listResponse, openSignedIn, summary } from './support';
+import {
+  apiFailure,
+  authError,
+  authModule,
+  button,
+  heading,
+  listResponse,
+  openSignedIn,
+  server,
+  session,
+  summary,
+} from './support';
 
 /** 一覧の取得に順に応答し、受けた Authorization を記録する。最後の応答は繰り返す。 */
 const respond = (...responses: (() => Response)[]) => {

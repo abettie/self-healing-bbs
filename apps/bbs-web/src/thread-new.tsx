@@ -1,8 +1,7 @@
-import { ErrorMessage, PageHeading, useAsyncAction } from '@self-healing-bbs/web-shared';
+import { ErrorMessage, PageHeading, useAsyncAction, useBbsApi } from '@self-healing-bbs/web-shared';
 import { useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { useNavigate } from 'react-router';
-import { useBbsApi } from './use-bbs-api';
 
 export const ThreadNew = () => {
   const api = useBbsApi();

@@ -1,7 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, test, vi } from 'vitest';
-import { server } from './server';
 import {
   apiFailure,
   button,
@@ -11,6 +10,7 @@ import {
   listResponse,
   openSignedIn,
   reply,
+  server,
   summary,
   THREAD_ID,
   thread,

@@ -1,37 +1,24 @@
 import { screen, waitFor } from '@testing-library/react';
-import type { UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, test, vi } from 'vitest';
-import { authError, authModule, PASSWORD, session } from './fake-auth';
-import { CONFIG, server } from './server';
 import {
+  authError,
+  authModule,
   button,
+  CONFIG,
   expectNoViolations,
   heading,
+  login,
+  newPasswordRequired,
   open,
   openSignedIn,
+  PASSWORD,
+  server,
+  session,
+  setPassword,
   summary,
   useThreads,
 } from './support';
-
-const login = async (user: UserEvent, email = 'user01@example.com') => {
-  await heading('ログイン');
-  await user.type(screen.getByLabelText('メールアドレス'), email);
-  await user.type(screen.getByLabelText('パスワード'), PASSWORD);
-  await user.click(button('ログイン'));
-};
-
-const newPasswordRequired = () =>
-  authModule.signIn.mockResolvedValue({
-    isSignedIn: false,
-    nextStep: { signInStep: 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED' },
-  });
-
-const setPassword = async (user: UserEvent, password: string, confirmation = password) => {
-  await user.type(screen.getByLabelText('新しいパスワード'), password);
-  await user.type(screen.getByLabelText('新しいパスワード（確認）'), confirmation);
-  await user.click(button('設定してログイン'));
-};
 
 describe('ログイン', () => {
   test('成功すると、開こうとした画面を表示する', async () => {

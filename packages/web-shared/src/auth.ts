@@ -10,9 +10,11 @@ import { UserFacingError } from './errors';
 export interface Session {
   accessToken: string;
   username: string;
+  isAdmin: boolean;
 }
 
-export type SignInResult = { status: 'done'; username: string } | { status: 'new-password' };
+export type SignInResult =
+  ({ status: 'done' } & Pick<Session, 'username' | 'isAdmin'>) | { status: 'new-password' };
 
 export const PASSWORD_RULE = '12 文字以上で、英大文字、英小文字、数字を含めてください';
 
@@ -65,7 +67,10 @@ export const getSession = async ({ forceRefresh = false } = {}): Promise<Session
     const { tokens } = await fetchAuthSession({ forceRefresh });
     const username = tokens?.accessToken.payload.username;
     if (!tokens || typeof username !== 'string') return null;
-    return { accessToken: tokens.accessToken.toString(), username };
+    // 画面の出し分けに使うだけで、認可は API が行う
+    const groups = tokens.accessToken.payload['cognito:groups'];
+    const isAdmin = Array.isArray(groups) && groups.includes('admin');
+    return { accessToken: tokens.accessToken.toString(), username, isAdmin };
   } catch (error) {
     if (SESSION_LOST.includes(errorName(error))) return null;
     throw error;
@@ -77,7 +82,7 @@ const toResult = async ({ nextStep }: SignInOutput): Promise<SignInResult> => {
     case 'DONE': {
       const session = await getSession();
       if (!session) throw new UserFacingError(UNAVAILABLE_MESSAGE);
-      return { status: 'done', username: session.username };
+      return { status: 'done', username: session.username, isAdmin: session.isAdmin };
     }
     case 'CONFIRM_SIGN_IN_WITH_NEW_PASSWORD_REQUIRED':
       return { status: 'new-password' };
