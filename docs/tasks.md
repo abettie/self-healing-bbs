@@ -21,8 +21,8 @@
 
 | ID | タスク名 | フェーズ | 依存 | 状態 | Issue | PR |
 |---|---|---|---|---|---|---|
-| T01 | 基本設計 | 準備 | - | 進行中 | - | - |
-| T02 | 開発基盤（静的チェック、単体テスト、CI） | 準備 | T01 | 未着手 | - | - |
+| T01 | 基本設計 | 準備 | - | 完了 | #1 | #2 |
+| T02 | 開発基盤（静的チェック、単体テスト、CI） | 準備 | T01 | 進行中 | - | - |
 | T03 | Terraform の土台と画面の配信基盤 | 1 | T02 | 未着手 | - | - |
 | T04 | 認証と API の骨格 | 1 | T03 | 未着手 | - | - |
 | T05 | 掲示板 API | 1 | T04 | 未着手 | - | - |
@@ -70,7 +70,7 @@
 ### T03 Terraform の土台と画面の配信基盤
 
 - 目的: 以降のタスクがリソースを足せる Terraform の土台と、2 つのドメインの配信基盤を作る。
-- やること: provider と state の設定、既存 hosted zone の data source 参照、証明書、サブドメインのレコード、CloudFront + S3（2 組）、AWS Budgets、`destroy` で全リソースを削除できる設定、初回 apply の手順書
+- やること: provider と state の設定、既存 hosted zone の data source 参照、証明書、サブドメインのレコード、CloudFront + S3（2 組）、AWS Budgets、秘密情報の入れ物（仮の値の SecureString）、`destroy` で全リソースを削除できる設定、初回 apply の手順書
 - やらないこと: hosted zone 本体と NS 委譲の管理、API、認証
 - 完了条件: `fmt` / `validate` が成功し、手順書だけでユーザーが apply できる。
 - 対応する要求: I-1, I-2, I-3, I-4, I-5, I-6, I-7, N-1, N-2, N-3, N-6
@@ -110,7 +110,7 @@
 ### T08 デプロイ手段
 
 - 目的: アプリを AWS に反映し、直前の正常 version に戻せるようにする。
-- やること: Lambda と 2 つの画面のデプロイ手段、Lambda の version 管理、デプロイ履歴（version と commit の対応）の記録、戻す手順、フェーズ 1 の apply からデプロイまでの手順書
+- やること: Lambda と 2 つの画面のデプロイ手段、Lambda の version 管理、デプロイ履歴（version と commit の対応）の記録、GitHub Actions 用の OIDC の role、ソースコードの S3 への複製、戻す手順、フェーズ 1 の apply からデプロイまでの手順書
 - やらないこと: `terraform apply` の自動化、AI による rollback
 - 完了条件: 手順書だけでフェーズ 1 を公開でき、デプロイの処理をテストまたは dry run で確認できる。
 - 対応する要求: H-4, F-1, I-6, N-6
@@ -196,14 +196,14 @@
 | ID | 時期 | 内容 | 止まるタスク | 状態 |
 |---|---|---|---|---|
 | UW-1 | T03 の後（UW-2 の直前まででよい） | Terraform の state の置き場所の準備、変数の値（Budgets の通知先など）の設定 | T09 | 未着手 |
-| UW-2 | T08 の後 | フェーズ 1 の `terraform plan` / `apply`（T03〜T08 の分をまとめて行う） | T09 | 未着手 |
+| UW-2 | T08 の後 | フェーズ 1 の `terraform plan` / `apply`（T03〜T08 の分をまとめて行う）。その後、GitHub に role の ARN（secret）と `DEPLOY_ENABLED`（variable）を登録し、デプロイの workflow を実行する | T09 | 未着手 |
 | UW-3 | UW-2 の後 | Cognito で検証用アカウント（一般ユーザ 2 つ、管理者 1 つ）を発行 | T09 | 未着手 |
 | UW-4 | T10 と UW-2 の後 | 外形監視用アカウントの発行と、認証情報の SSM への登録 | T17 | 未着手 |
 | UW-5 | T12 の後 | Slack 側の連携設定と、認証情報の SSM への登録 | T17 | 未着手 |
 | UW-6 | T14 の後 | Claude Console で専用 API key の発行、spend limit（月 5 USD）と、使用モデルに必要なデータ保持の設定、API key の SSM への登録 | T17 | 未着手 |
-| UW-7 | T16 の後 | フェーズ 2 の `terraform plan` / `apply` | T17 | 未着手 |
+| UW-7 | T16 の後 | フェーズ 2 の `terraform plan` / `apply`。その後、デプロイの workflow を実行し、管理画面で自動調査を有効にする | T17 | 未着手 |
 
-- UW-4〜UW-6 の登録と UW-7 の apply の前後関係は、T01 で決める登録方式に従う。
+- UW-4〜UW-6 は、UW-2 の後、UW-7 の前に行う（秘密情報の入れ物を UW-2 の apply で作るため）。
 - 不具合の修正で Terraform を変えたときは、`plan` / `apply` を都度依頼し、この表に行を足す。
 - `apply` を待つのは T09 と T17 だけで、ほかのタスクは mock と静的チェックで完了できる。
 
@@ -217,6 +217,9 @@
 | Q-4 | AWS 上の確認（T09、T17）で AI に渡せる権限の範囲。検証用アカウントでのログインと、AWS の読み取りなどを AI が行ってよいか | T09 の着手前 | - |
 | Q-5 | 通知先の Slack channel と連携方式 | T12 の着手前 | - |
 | Q-6 | I-7 を設定の確認だけで済ませるか、最後に実際の `terraform destroy` で確かめるか | T17 の着手前 | - |
+| Q-7 | F-3 の前提。推奨案は、規定値を「関数ごとの上限を設定しない」とし、誤って 0 などを設定した状態を F-3 とする（基本設計書 10.2）。同時実行数の上限を 1,000 に引き上げる申請（無料）を行うかも決める | T04 の着手前 | - |
+| Q-8 | CloudWatch と Lambda の無料枠を、同じ AWS アカウントのほかの用途で使っているか。使い切っていると月約 2.3 USD になり、上限を超える | T10 の着手前 | - |
+| Q-9 | AWS アカウントに GitHub の OIDC provider が作成済みか（アカウントに 1 つしか作れない。変数で切り替えられるようにする） | UW-2 の前 | - |
 
 ## 6. 要求との対応
 
@@ -305,3 +308,14 @@
 
 | 日付 | タスク | 決定・注意点 | 影響するタスク |
 |---|---|---|---|
+| 2026-12-28 | T01 | state の bucket 名は、git 管理外の `backend.hcl` で渡す。`secret/probe-credentials` と `secret/claude-api-key` の入れ物を作る（`secret/slack` は T12 の方式で必要な場合だけ） | T03 |
+| 2026-12-28 | T01 | SPA の画面遷移に、distribution 全体の custom error response を使わない（API のエラーを隠すため） | T03 |
+| 2026-12-28 | T01 | Budgets を tag で絞るには、cost allocation tag の有効化が必要 | T03 |
+| 2026-12-28 | T01 | 本文は log に出さず、例外時は文字数や文字種などの特徴だけを出す（F-6）。DynamoDB の失敗は決まった形の log に出す（T10 のアラームの元） | T04, T05, T10 |
+| 2026-12-28 | T01 | `bbs-api` の timeout は 5 秒とし、HTTP API に throttling を設定する | T04 |
+| 2026-12-28 | T01 | この repository の OIDC の subject は、owner と repository の ID を含む新形式。従来の形式の信頼 policy では失敗する | T08 |
+| 2026-12-28 | T01 | デプロイは `DEPLOY_ENABLED` を設定するまで動かさず、対象は `deploy/target/*` にあるものだけにする。Lambda の設定を apply で変えた後は、デプロイの workflow を手動で実行しないと `live` に反映されない | T08, T09, T17 |
+| 2026-12-28 | T01 | 無料枠内で増やせるアラームは残り 3 個（設計では 7 個） | T10 |
+| 2026-12-28 | T01 | 推奨の連携方式は Amazon Q Developer in chat applications（token の保管が不要）。その場合、Lambda の失敗記録は対応形式への整形が必要 | T12 |
+| 2026-12-28 | T01 | IAM の変更履歴は `us-east-1` の CloudTrail にあり、平均約 5 分遅れる。現在の設定とコードの比較を主にする | T13 |
+| 2026-12-28 | T01 | Opus 5.6 は会話履歴を編集すると 400 になるため、tool の結果は最初から短くする。prompt caching を使わないと 1 件 1 USD を超える。自動調査の初期値は「無効」 | T13, T14 |
