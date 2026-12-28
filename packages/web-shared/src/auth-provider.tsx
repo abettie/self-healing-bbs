@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { clearSession, configureAuth, getSession } from './auth';
-import type { SignInResult } from './auth';
+import type { Session, SignInResult } from './auth';
 import { loadConfig } from './config';
 import { ErrorMessage } from './error-message';
 import { SESSION_EXPIRED_MESSAGE, UserFacingError } from './errors';
@@ -22,6 +22,9 @@ type State =
   | { status: 'new-password'; email: string }
   | { status: 'signed-in'; username: string };
 
+const NOT_ADMIN_MESSAGE =
+  'このアカウントには管理者の権限がありません。管理者のアカウントでログインしてください';
+
 const AuthContext = createContext<Auth | null>(null);
 
 export const useAuth = (): Auth => {
@@ -30,16 +33,18 @@ export const useAuth = (): Auth => {
   return auth;
 };
 
-export const AuthProvider = ({ appName, children }: { appName: string; children: ReactNode }) => {
+interface Props {
+  appName: string;
+  /** 管理者だけがログインできるようにする。 */
+  adminOnly?: boolean;
+  children: ReactNode;
+}
+
+export const AuthProvider = ({ appName, adminOnly = false, children }: Props) => {
   const [state, setState] = useState<State>({ status: 'boot' });
   const [attempt, setAttempt] = useState(0);
   // 同時に何度呼ばれても、ログアウトの処理は 1 回にする
   const signedIn = useRef(false);
-
-  const enter = useCallback((username: string) => {
-    signedIn.current = true;
-    setState({ status: 'signed-in', username });
-  }, []);
 
   const leave = useCallback(async (notice?: string) => {
     if (!signedIn.current) return;
@@ -49,6 +54,16 @@ export const AuthProvider = ({ appName, children }: { appName: string; children:
     await clearSession().catch(() => undefined);
     setState({ status: 'login', notice });
   }, []);
+
+  const enter = useCallback(
+    ({ username, isAdmin }: Pick<Session, 'username' | 'isAdmin'>) => {
+      signedIn.current = true;
+      // children を一度も描画せずに、token を消す
+      if (adminOnly && !isAdmin) void leave(NOT_ADMIN_MESSAGE);
+      else setState({ status: 'signed-in', username });
+    },
+    [adminOnly, leave],
+  );
 
   const signOut = useCallback(() => {
     window.history.replaceState(null, '', '/');
@@ -73,7 +88,7 @@ export const AuthProvider = ({ appName, children }: { appName: string; children:
     boot().then(
       (session) => {
         if (stale) return;
-        if (session) enter(session.username);
+        if (session) enter(session);
         else setState({ status: 'login' });
       },
       () => {
@@ -86,7 +101,7 @@ export const AuthProvider = ({ appName, children }: { appName: string; children:
   }, [attempt, enter]);
 
   const onResult = (result: SignInResult, email: string) => {
-    if (result.status === 'done') enter(result.username);
+    if (result.status === 'done') enter(result);
     else setState({ status: 'new-password', email });
   };
 

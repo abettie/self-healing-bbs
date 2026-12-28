@@ -1,5 +1,6 @@
-import { createBbsApi, useAuth } from '@self-healing-bbs/web-shared';
 import { useMemo } from 'react';
+import { useAuth } from './auth-provider';
+import { createBbsApi } from './bbs-api';
 
 export const useBbsApi = () => {
   const { request } = useAuth();

@@ -1,25 +1,12 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
-import { ErrorMessage, PageHeading } from '@self-healing-bbs/web-shared';
+import { DateTime, PageHeading, QueryStatus, useThreads } from '@self-healing-bbs/web-shared';
 import { Link, useLocation } from 'react-router';
-import { DateTime, uniqueById } from './posts';
-import { useBbsApi } from './use-bbs-api';
 
 export const ThreadList = () => {
-  const api = useBbsApi();
   const location = useLocation();
   const deletedThreadId = (location.state as { deletedThreadId?: string } | null)?.deletedThreadId;
-  const query = useInfiniteQuery({
-    queryKey: ['threads'],
-    queryFn: ({ pageParam, signal }) => api.listThreads(pageParam, signal),
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => lastPage.nextCursor,
-  });
+  const { query, threads: loaded } = useThreads();
   // 一覧への反映は遅れるので、削除したスレッドは画面側でも除く
-  const threads =
-    query.data &&
-    uniqueById(query.data.pages.flatMap((page) => page.threads)).filter(
-      (thread) => thread.id !== deletedThreadId,
-    );
+  const threads = loaded?.filter((thread) => thread.id !== deletedThreadId);
 
   return (
     <>
@@ -41,24 +28,7 @@ export const ThreadList = () => {
           ))}
         </ul>
       )}
-      {query.isFetching && <p role="status">読み込み中です</p>}
-      {query.isError && !query.isFetching && (
-        <ErrorMessage
-          error={query.error}
-          onRetry={() =>
-            void (query.isFetchNextPageError ? query.fetchNextPage() : query.refetch())
-          }
-        />
-      )}
-      {query.hasNextPage && (
-        <button
-          type="button"
-          disabled={query.isFetching}
-          onClick={() => void query.fetchNextPage({ cancelRefetch: false })}
-        >
-          続きを読み込む
-        </button>
-      )}
+      <QueryStatus query={query} />
     </>
   );
 };

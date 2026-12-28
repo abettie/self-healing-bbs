@@ -1,23 +1,15 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { AuthProvider, PageHeading, useAuth } from '@self-healing-bbs/web-shared';
+import { QueryClientProvider } from '@tanstack/react-query';
+import {
+  AuthProvider,
+  createQueryClient,
+  PageHeading,
+  useAuth,
+} from '@self-healing-bbs/web-shared';
 import { useState } from 'react';
 import { BrowserRouter, Link, Route, Routes, useParams } from 'react-router';
 import { ThreadDetail } from './thread-detail';
 import { ThreadList } from './thread-list';
 import { ThreadNew } from './thread-new';
-
-// 障害を隠さないように自動では再試行せず、offline でも要求を保留せずに失敗させる
-const createQueryClient = () =>
-  new QueryClient({
-    defaultOptions: {
-      queries: {
-        retry: false,
-        refetchOnWindowFocus: false,
-        refetchOnReconnect: false,
-        networkMode: 'always',
-      },
-    },
-  });
 
 const ThreadDetailRoute = () => {
   const { threadId = '' } = useParams();

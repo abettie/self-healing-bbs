@@ -208,11 +208,13 @@ base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 - 値は Terraform の output `cognito_user_pool_id` と、`bbs_web_client_id` または `admin_web_client_id` である。秘密ではないが、repository には書かない。
 - 値がない、または形が違う場合は、起動エラーを表示する。
 
-## 7. 管理画面（T07）での使い方
+## 7. 管理画面との共有
 
-- `AuthProvider` で全体を囲むと、設定の読み込み、ログイン、初回のパスワード変更まで動く。内側では `useAuth()` で利用者名、`signOut`、`request` を使える。
-- 掲示板 API は `createBbsApi(request)` で呼ぶ。
-- 管理者かどうかの判定は含まない。掲示板 API の停止中も使える画面（A-5）にするには、`GET /api/me` ではなく access token の `cognito:groups` で判定する。画面の出し分けにだけ使い、認可は API が行う。
+- `AuthProvider` で全体を囲むと、設定の読み込み、ログイン、初回のパスワード変更まで動く。内側では `useAuth()` で利用者名、`signOut`、`request` を使える。管理者だけに限るときは `adminOnly` を付ける。
+- 掲示板 API は `useBbsApi()` で呼ぶ。一覧と詳細の取得、続きの読み込み、返信の表示と削除も共有する。
+- テストの補助（偽の Amplify、MSW の server、投稿の例）は `@self-healing-bbs/web-shared` の別の入口から使い、build には含めない。
+
+管理画面の設計は[管理画面](admin-web.md)を参照。
 
 ## 8. テスト
 

@@ -158,6 +158,8 @@ user pool は 1 つとし、管理者は group `admin` で区別する。
 1. HTTP API の JWT authorizer が、署名、発行元、期限、app client を検証する。route に scope `aws.cognito.signin.user.admin` を必須とし、scope を持たない ID token を拒否する [5]。
 2. Lambda が、access token であること、group（管理者か）、投稿者（本人か）を検証する。
 
+管理画面も access token の group を見て、管理者以外にはログイン画面を出す。これは表示の出し分けで、認可は上の 2 段階で行う（[詳細設計書](detail/admin-web.md)）。
+
 管理 API は、管理画面の app client だけを受け付け、さらに `ops-api` が group `admin` を確認する。
 
 ```mermaid
@@ -664,7 +666,7 @@ npm workspaces を使う TypeScript の monorepo とする。
 │   └── ops-api/            # 管理 API
 ├── packages/
 │   ├── shared/             # logger、個人情報の除去、API の土台（認証、エラー応答）
-│   ├── web-shared/         # 画面の共通部分（ログイン、API client、基本の style）
+│   ├── web-shared/         # 画面の共通部分（ログイン、API client、投稿の表示、基本の style）
 │   ├── incident-store/     # インシデント table の読み書き
 │   └── notifier/           # Slack 通知
 ├── infra/                  # Terraform（root module は 1 つ、領域ごとにファイルを分ける）
