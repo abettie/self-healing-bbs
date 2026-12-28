@@ -83,5 +83,6 @@ TypeScript は、typescript-eslint が 7 系に未対応のため、6.0 系を�
 | タスク一覧 | [docs/tasks.md](docs/tasks.md) | 作成済み |
 | 作業記録 | [docs/work-log.md](docs/work-log.md) | 作成済み |
 | 基本設計書 | [docs/design/basic-design.md](docs/design/basic-design.md) | 作成済み |
-| 詳細設計書 | `docs/design/detail/` | 未作成 |
+| 詳細設計書 | [docs/design/detail/](docs/design/detail/) | 機能ごとに追加中 |
+| AWS 環境の構築手順 | [docs/runbook/aws-setup.md](docs/runbook/aws-setup.md) | 作成済み（デプロイの手順は T08 で追加） |
 | 結合テスト仕様書（Excel） | `docs/test/integration-test-spec.xlsx` | 未作成 |

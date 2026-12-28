@@ -12,6 +12,7 @@
 *.tfplan
 tfplan
 .terraform/
+backend.hcl
 
 # Claude Code の手元の file
 .claude/settings.local.json
