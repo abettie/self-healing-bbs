@@ -8,7 +8,7 @@
 | 前提 | [基本設計書](../basic-design.md) 6.1、8 章、10 章、11 章、[認証と API の骨格](auth-and-api.md)、[掲示板 API](posts-api.md) |
 | 手順書 | [監視の開始と運用の手順](../../runbook/monitoring.md) |
 
-インシデントの作成（T11）、通知（T12）、アラーム 6 と 7（対象の Lambda を作るタスク）は含まない。
+インシデントの作成（[インシデントの記録と集約](incident.md)）、通知（T12）、アラーム 6 と 7（対象の Lambda を作るタスク）は含まない。
 
 ## 1. 要点
 
@@ -41,7 +41,7 @@ flowchart LR
         A4
         A5
     end
-    AL -->|状態の変化| EB["EventBridge<br/>（T11 が受け取る）"]
+    AL -->|状態の変化| EB["EventBridge<br/>（incident-handler が受け取る）"]
 ```
 
 | 場所 | 内容 |
@@ -183,13 +183,13 @@ flowchart TD
 | 5 | `shbbs-probe-failure` | `AWS/Lambda` の `Errors`（`probe`） | **異常** |
 
 - 4 は、`bbs-api` の log の `dynamodb_error` を metric filter で数える。一致しない log には 0 を記録し、回復がすぐ分かるようにする [3]。
-- 1 つの障害で複数のアラームが鳴る。1 件にまとめるのは T11 である。
+- 1 つの障害で複数のアラームが鳴る。1 件にまとめるのは [`incident-handler`](incident.md) である。
 - `Errors` は `probe` の失敗だけでなく、timeout でも増える [4]。
-- 発報しても、このタスクの範囲ではどこにも通知されない。
+- 発報しても、T12 まではどこにも通知されない。
 
 ### 後続タスクへの受け渡し
 
-アラームの状態が変わると、CloudWatch が EventBridge の既定の event bus に自動で event を送る [5]。アラーム側の設定は要らない。T11 は次の pattern で受け取る。
+アラームの状態が変わると、CloudWatch が EventBridge の既定の event bus に自動で event を送る [5]。アラーム側の設定は要らない。[`incident-handler`](incident.md) は次の pattern で受け取る。
 
 ```hcl
 event_pattern = jsonencode({
@@ -201,8 +201,8 @@ event_pattern = jsonencode({
 
 - 名前の一覧は、監視が無効でも `local.incident_alarms` から得られる。
 - 使う項目は `detail.alarmName`、`detail.state.value`（`ALARM`、`OK`、`INSUFFICIENT_DATA`）、`detail.state.timestamp`、`detail.previousState.value` である。
-- 作成の直後には、`INSUFFICIENT_DATA` から `OK` への event も届く。回復とみなさないようにする。
-- 監視を無効にするとアラームが消え、`OK` の event は届かない。発報中に無効にすると、未解決のインシデントが残る。
+- 作成の直後には、`INSUFFICIENT_DATA` から `OK` への event も届く。`incident-handler` はこれを無視する。
+- 監視を無効にするとアラームが消え、`OK` の event は届かない。発報中に無効にした場合は、`incident-handler` の定期的な照合が「監視の停止」として完了にする。
 
 ## 7. 有効化
 

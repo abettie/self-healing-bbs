@@ -56,6 +56,7 @@ flowchart TB
         SC["Scheduler<br/>1 分間隔"] --> PR["probe Lambda"]
         CW["CloudWatch Alarms"] --> EB["EventBridge"]
         EB --> IH["incident-handler Lambda"]
+        SC2["Scheduler<br/>5 分間隔"] -->|照合| IH
         IH -->|非同期起動| IV["investigator Lambda"]
         IH --> D2[("インシデント table")]
         IV --> D2
@@ -91,7 +92,7 @@ runtime は `nodejs24.x`（サポート期限は 2028-04-30 [3]）、architectur
 |---|---|---|---|---|
 | `bbs-api` | 掲示板 API | 掲示板 HTTP API | 5 秒 | 256 MB |
 | `probe` | 外形監視 | Scheduler | 30 秒 | 256 MB |
-| `incident-handler` | 検知の受信、集約、回復判定、通知 | EventBridge | 30 秒 | 256 MB |
+| `incident-handler` | 検知の受信、集約、回復判定、通知 | EventBridge、Scheduler（5 分ごとの照合） | 30 秒 | 256 MB |
 | `investigator` | AI による調査、記録、報告 | `incident-handler`、手動 | 11 分 | 512 MB |
 | `ops-api` | インシデントの閲覧、自動調査の切り替え | 管理 HTTP API | 10 秒 | 256 MB |
 
@@ -229,14 +230,17 @@ erDiagram
     INCIDENT ||--|{ ALARM_EVENT : "検知・回復の履歴"
     INCIDENT ||--o{ STEP : "調査の過程"
     INCIDENT ||--o| REPORT : "調査結果"
-    CONTROL ||--o| INCIDENT : "未解決の 1 件を指す"
+    CONTROL ||--o| INCIDENT : "最新の 1 件を指す"
     INCIDENT {
         string partitionKey "INC#incidentId"
         string sortKey "META"
         string status "OPEN / RESOLVED"
         string investigation "調査の状態"
+        string skipReason "調査しない理由"
+        list alarmNames "集約したアラーム"
         string openedAt
         string resolvedAt
+        string resolution "RECOVERED / MONITORING_STOPPED"
         number costUsd
         string model
         string gsi1pk "INCIDENTS（固定）"
@@ -265,15 +269,19 @@ erDiagram
     }
     CONTROL {
         string partitionKey "CONTROL"
-        string sortKey "SETTINGS / OPEN / USAGE#年月"
+        string sortKey "SETTINGS / LATEST / TASK#ID / USAGE#年月"
         boolean enabled "自動調査の有効・無効"
-        string incidentId "未解決のインシデント"
+        string incidentId "最新のインシデント"
+        number version "排他制御"
+        string kind "通知や調査への引き渡し"
         number spentUsd "月の AI 費用"
     }
 ```
 
 - `INCIDENT` に属する item はすべて `pk` を共有し、`expiresAt` で 90 日後に削除する。
-- `CONTROL` の `OPEN` を条件付き書き込みで作ることで、エージェントの多重起動を防ぐ（H-3）。
+- `CONTROL` の `LATEST` は最新のインシデントを示す。`version` を条件に更新することで、インシデントの重複とエージェントの多重起動を防ぐ（H-3）。
+- 通知と調査の依頼は、インシデントの更新と同じ transaction で `TASK` に書く。途中で失敗しても残り、次の実行が引き渡す。
+- 詳細は[詳細設計書](detail/incident.md)を参照。
 - DynamoDB の item は 400 KB が上限なので、tool の結果は切り詰めてから AI に渡し、渡した内容をそのまま記録する（S-6）。
 
 ## 6. 検知から報告まで
@@ -322,10 +330,11 @@ sequenceDiagram
     CW->>IH: ALARM（EventBridge 経由）
     IH->>DB: 未解決のインシデントを確認
     alt 未解決がある、または短時間の再発
-        IH->>DB: 既存のインシデントに追記
+        IH->>DB: 既存のインシデントに追記（再発は通知する）
     else 新規
         IH->>DB: インシデントを作成
         IH->>SL: 検知を通知
+        Note over IH,IV: 自動調査が無効なら起動せず、ここで終わる
         IH->>IV: 非同期で起動
         IV->>DB: 自動調査の設定と費用の上限を確認
         loop 時間と費用の上限まで
@@ -340,9 +349,12 @@ sequenceDiagram
     end
     H->>H: 報告を読んで復旧作業
     CW->>IH: OK（EventBridge 経由）
-    IH->>DB: 1〜5 がすべて OK なら完了にする
+    IH->>CW: 1〜5 の現在の状態を確認
+    IH->>DB: すべて OK なら完了にする
     IH->>SL: 回復を通知
 ```
+
+event の取りこぼしや途中の失敗に備え、`incident-handler` は 5 分ごとにもアラームの状態と照合し、作成、完了、引き渡しの続きを行う。
 
 ### 6.3 インシデントの状態
 
@@ -354,7 +366,7 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> OPEN: アラーム発生
     OPEN --> OPEN: 別のアラームを集約
-    OPEN --> RESOLVED: 1〜5 のアラームがすべて OK
+    OPEN --> RESOLVED: 1〜5 のアラームがすべて OK、または監視の停止
     RESOLVED --> OPEN: 短時間に再発（再調査しない）
     RESOLVED --> [*]: 90 日後に削除
 ```
@@ -377,7 +389,8 @@ stateDiagram-v2
 ```
 
 - 対象のシステムは 1 つなので、同時に未解決にするインシデントは 1 件とする。
-- 再発とみなす時間の初期値は 30 分とする。同じアラームなら既存のインシデントを再開し、別のアラームなら新規とする。詳細は T11 で決める。
+- 完了から 30 分以内に同じアラームが発報したら、再発とみなして既存のインシデントを再開する。5 分以内なら、別のアラームでも再開する。それ以外は新規とする。
+- 監視を無効にしてアラームがなくなったときも完了にするが、回復とは区別して記録する。
 - `investigator` が強制終了すると `RUNNING` のまま残る。開始から 15 分を過ぎた `RUNNING` は `FAILED` として扱う。
 
 ### 6.4 エージェントを経由しない通知（S-9）
@@ -394,7 +407,7 @@ flowchart LR
 ```
 
 - この経路では **Lambda を使わない**。同時実行数を使い切った状況でも届くようにするためである。
-- 両関数の非同期起動は、retry 0 回、event の有効期間 5 分とする。throttle された event は有効期間内で自動的に再試行され、期限が切れると on-failure destination に渡る [6]。
+- 両関数の非同期起動は、event の有効期間を 5 分とする。retry は、`investigator` が 0 回、`incident-handler` が 2 回である（何度実行しても結果が同じになるように作り、一時的な失敗から自動で立ち直らせるため）。throttle された event は有効期間内で自動的に再試行され、期限が切れると on-failure destination に渡る [6]。
 - 連携方式の有力案は、Amazon Q Developer in chat applications（旧 AWS Chatbot）である。SNS を Slack に中継し、本プロジェクトで Slack の token を保管せずに済む。Lambda の失敗記録はそのままでは対応形式にならないため、EventBridge の input transformer で custom notification の形式 [7] に整形する。
 - 検知、調査結果、回復の通知にも同じ仕組みを使える。Slack の channel とあわせて T12 で確定する。
 
@@ -488,7 +501,7 @@ Opus 5.6 の利用上の注意 [10]:
 - 登録はフェーズ 1 の apply（UW-2）の後ならいつでもよい。**UW-4〜UW-6 を済ませてからフェーズ 2 の apply（UW-7）を行う**。外形監視は、認証情報の登録とデプロイの後に、変数 `monitoring_enabled` で有効にする（[手順書](../runbook/monitoring.md)）。
 - parameter は Terraform の管理下にあるため、`terraform destroy` で秘密情報も削除される（I-7）。
 
-自動調査の設定は、初期値を「無効」とする。UW-7 の後、疎通確認の前に管理画面で有効にする。
+自動調査の設定（インシデント table の `CONTROL` / `SETTINGS`）は、初期値を「無効」とする。UW-7 の後、疎通確認の前に管理画面で有効にする。
 
 ## 9. Terraform とデプロイ
 

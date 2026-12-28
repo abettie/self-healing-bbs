@@ -3,8 +3,9 @@
 # フェーズ 2 で関数を足すときは、この map に足す。キーは apps/ の directory 名
 locals {
   deploy_lambdas = {
-    "bbs-api" = module.bbs_api
-    "probe"   = module.probe
+    "bbs-api"          = module.bbs_api
+    "probe"            = module.probe
+    "incident-handler" = module.incident_handler
   }
 
   deploy_sites = {

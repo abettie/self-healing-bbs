@@ -72,3 +72,8 @@ output "probe_function_name" {
   description = "probe の関数名"
   value       = module.probe.function_name
 }
+
+output "incident_handler_function_name" {
+  description = "incident-handler の関数名"
+  value       = module.incident_handler.function_name
+}
