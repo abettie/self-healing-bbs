@@ -1,1 +1,4 @@
 budget_notification_email = "you@example.com"
+
+# 外形監視用アカウントの登録と probe のデプロイが済んだら有効にする
+# monitoring_enabled = true

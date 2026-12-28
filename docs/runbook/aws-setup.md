@@ -9,6 +9,7 @@ AWS 環境を最初に作るときの手順である。上から順に実行す�
 | アプリのデプロイ（UW-2） | 7 | apply の後、続けて |
 | アカウントの発行（UW-3） | 8 | デプロイの後、続けて |
 | 予算の通知の有効化（UW-10） | 6 | apply の翌日以降（6 章だけは後回しにする） |
+| 監視の準備と開始（UW-4、UW-7） | [別の手順書](monitoring.md) | フェーズ 2 |
 
 初日は 1〜5 章、7 章、8 章の順に進める。費用は、フェーズ 2 まで含めて月 1 USD 未満の見込みで（[基本設計書](../design/basic-design.md) 11 章）、apply した時から発生し始める。2 章の bucket の費用はごくわずかである。
 
@@ -90,6 +91,8 @@ cp infra/terraform.tfvars.example infra/terraform.tfvars
 | 変数 | 値 |
 |---|---|
 | `budget_notification_email` | 予算の通知を受け取るメールアドレス |
+
+`monitoring_enabled` は書かない。監視は、準備ができてから[別の手順書](monitoring.md)で有効にする。
 
 2 つのファイルが git の管理外であることを確認する。2 行とも表示されれば正しい。
 

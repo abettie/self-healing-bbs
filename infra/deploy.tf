@@ -4,6 +4,7 @@
 locals {
   deploy_lambdas = {
     "bbs-api" = module.bbs_api
+    "probe"   = module.probe
   }
 
   deploy_sites = {
