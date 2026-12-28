@@ -48,6 +48,33 @@ flowchart TD
 
 AI 向けの詳しいルールは [CLAUDE.md](CLAUDE.md) にあります。
 
+## 開発コマンド
+
+前提は Node.js 24（`.nvmrc`）と Terraform 1.14 系です。
+
+```bash
+npm ci               # 依存を lockfile のとおりに入れる
+npm run check        # 整形、lint、型チェック、テストをまとめて実行
+npm run check:infra  # Terraform の整形と validate（AWS の認証は不要）
+```
+
+| コマンド | 内容 |
+|---|---|
+| `npm run format` | Prettier で整形する |
+| `npm run format:check` | 整形の崩れを確認する |
+| `npm run lint` | ESLint |
+| `npm run typecheck` | root と全 package の型チェック |
+| `npm run test` | Vitest |
+| `npm run check:infra` | `terraform fmt -check`、`init -backend=false`、`validate` |
+
+package は `apps/` か `packages/` に追加し、次を用意して `npm install` を実行します。
+
+- `package.json` の `typecheck` script（無いと `npm run typecheck` が失敗します）
+- `tsconfig.base.json` を継承した `tsconfig.json`
+- 画面の package は、自分の `vite.config.ts` でテストの環境（jsdom など）を指定する
+
+TypeScript は、typescript-eslint が 7 系に未対応のため、6.0 系を使います。
+
 ## ドキュメント
 
 | 文書 | 保存先 | 状態 |
