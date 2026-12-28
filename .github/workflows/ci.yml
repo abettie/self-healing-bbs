@@ -3,13 +3,13 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [master]
+    branches: [master, 'records/**']
 
 permissions:
   contents: read
 
 concurrency:
-  # master の実行は commit ごとに group を分け、cancel も待ち行列の破棄もさせない
+  # push（master と records/**）の実行は commit ごとに group を分け、cancel も待ち行列の破棄もさせない
   group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
