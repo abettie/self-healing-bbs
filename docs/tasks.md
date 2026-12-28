@@ -27,8 +27,8 @@
 | T04 | 認証と API の骨格 | 1 | T03 | 完了 | #7 | #8 |
 | T18 | 記録用 branch での CI 実行 | 準備 | T02 | 完了 | #9 | #10 |
 | T05 | 掲示板 API | 1 | T04 | 完了 | #11 | #12 |
-| T06 | ユーザサービス画面 | 1 | T05 | 進行中 | - | - |
-| T07 | 管理画面（ログイン、投稿管理） | 1 | T06 | 未着手 | - | - |
+| T06 | ユーザサービス画面 | 1 | T05 | 完了 | #13 | #14 |
+| T07 | 管理画面（ログイン、投稿管理） | 1 | T06 | 進行中 | - | - |
 | T08 | デプロイ手段 | 1 | T07 | 未着手 | - | - |
 | T09 | フェーズ 1 の結合テスト | 1 | T08、UW-1〜UW-3 | 未着手 | - | - |
 | T10 | 監視（アラーム、外形監視） | 2 | T08 | 未着手 | - | - |
@@ -361,3 +361,7 @@
 | 2026-12-28 | T05 | AWS 上で、他人の投稿の削除が 403 になること、管理者が削除できること、返信のあるスレッドを削除できることを確かめる | T09 |
 | 2026-12-28 | T05 | `dynamodb_error` に transaction の競合は出ない（3 回とも競合すれば 500 と `request_failed`）。外形監視のスレッドは `DELETE` で返信ごと消せるが、500 なら再度送る | T10 |
 | 2026-12-28 | T05 | 投稿 table は `shbbs-posts`、環境変数は `POSTS_TABLE_NAME`。文字数の設定が不正な間（F-2）は、投稿だけが 500 になり、閲覧と削除は動く | T13, T16 |
+| 2026-12-28 | T06 | 画面の共通部分は `packages/web-shared`（`AuthProvider`、`useAuth()`、`createBbsApi(request)`。`docs/design/detail/bbs-web.md` 7 章）。管理者の判定は未実装で、A-5 のため `/api/me` ではなく access token の `cognito:groups` を使う（`packages/web-shared/src/auth.ts` の `getSession` に足す） | T07, T15 |
+| 2026-12-28 | T06 | inline の script と style、`data:` の画像、外部の font は CSP で動かない。接続先を増やすときは `infra/sites.tf` の `csp_connect_sources` に足す | T07, T15 |
+| 2026-12-28 | T06 | `config.json` は `{"userPoolId","userPoolClientId"}` の形で、画面ごとに作る（client ID は output の `bbs_web_client_id` と `admin_web_client_id`）。画面の成果物は `npm run build -w apps/bbs-web` で `apps/bbs-web/dist/` にできる | T08 |
+| 2026-12-28 | T06 | AWS 上で、ログイン、初回のパスワード変更、token の更新、CSP の header を確かめる。ログアウト後も発行済みの access token は最長 1 時間有効（仕様） | T09 |
