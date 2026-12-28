@@ -23,8 +23,8 @@
 |---|---|---|---|---|---|---|
 | T01 | 基本設計 | 準備 | - | 完了 | #1 | #2 |
 | T02 | 開発基盤（静的チェック、単体テスト、CI） | 準備 | T01 | 完了 | #3 | #4 |
-| T03 | Terraform の土台と画面の配信基盤 | 1 | T02 | 進行中 | - | - |
-| T04 | 認証と API の骨格 | 1 | T03 | 未着手 | - | - |
+| T03 | Terraform の土台と画面の配信基盤 | 1 | T02 | 完了 | #5 | #6 |
+| T04 | 認証と API の骨格 | 1 | T03 | 進行中 | - | - |
 | T05 | 掲示板 API | 1 | T04 | 未着手 | - | - |
 | T06 | ユーザサービス画面 | 1 | T05 | 未着手 | - | - |
 | T07 | 管理画面（ログイン、投稿管理） | 1 | T06 | 未着手 | - | - |
@@ -204,6 +204,7 @@
 | UW-7 | T16 の後 | フェーズ 2 の `terraform plan` / `apply`。その後、デプロイの workflow を実行し、管理画面で自動調査を有効にする | T17 | 未着手 |
 | UW-8 | いつでもよい | Lambda の同時実行数の上限を 1,000 に引き上げる申請（Service Quotas、東京リージョン） | なし（承認後に `bbs-api` の上限を設定する） | 申請済み（2026-12-28、承認待ち） |
 | UW-9 | T08 の着手前 | `master` の branch protection の設定（CI の `app` と `infra` の成功を必須にし、管理者は対象外） | なし | 完了（2026-12-28） |
+| UW-10 | UW-2 の翌日以降 | cost allocation tag `Project` の有効化（[手順書](runbook/aws-setup.md) 6 章）。有効にするまで予算の通知は届かない | なし | 未着手 |
 
 - UW-4〜UW-6 は、UW-2 の後、UW-7 の前に行う（秘密情報の入れ物を UW-2 の apply で作るため）。
 - 不具合の修正で Terraform を変えたときは、`plan` / `apply` を都度依頼し、この表に行を足す。
@@ -223,6 +224,7 @@
 | Q-8 | CloudWatch と Lambda の無料枠を、同じ AWS アカウントのほかの用途で使っているか。使い切っていると月約 2.3 USD になり、上限を超える | T10 の着手前 | 2026-12-28: 使っていない。現在の設計のまま進める |
 | Q-9 | AWS アカウントに GitHub の OIDC provider が作成済みか（アカウントに 1 つしか作れない。変数で切り替えられるようにする） | UW-2 の前 | 2026-12-28: 未作成。T08 の Terraform で作成する（手作業では作らない） |
 | Q-10 | `master` の branch protection で CI の成功をマージの条件にするか。推奨は導入（司令塔が直接 push するため、管理者は対象外にする） | T08 の着手前 | 2026-12-28: 導入する。ユーザーが GitHub の画面で設定する（UW-9） |
+| Q-11 | 司令塔の token は管理者として扱われず、`master` への直接 push が拒否される。推奨は、作業用 branch でも CI を動かし、CI が成功した commit を `master` に push する方法。決まるまで記録の commit は手元にためる | 早めに | - |
 
 ## 6. 要求との対応
 
@@ -328,3 +330,11 @@
 | 2026-12-28 | T02 | 動作確認用の `packages/shared/src/sample.ts` と `sample.test.ts` を消し、`index.ts` の export を差し替える | T04 |
 | 2026-12-28 | T02 | jsdom などのテスト環境は各画面の `vite.config.ts` で、DOM の `lib` は各 `tsconfig.json` で指定する | T06, T07 |
 | 2026-12-28 | Q-7〜Q-9 | 基本設計書の 10.2 と 14 章（未決事項）を、確定した内容に更新する | T03 |
+| 2026-12-28 | T03 | ユーザー向けの手順書は `docs/runbook/aws-setup.md`（UW-1 は 1〜3 章、UW-2 は 4〜5 章）。T08 は 7 章に追記する | T08, T09 |
+| 2026-12-28 | T03 | API の経路は `infra/sites.tf` の `api_routes` に足す。`domain_name` に `https://` を含めない。HTTP API の route は `/api/` から始め、stage は `$default` にする | T04, T15 |
+| 2026-12-28 | T03 | 管理画面では `/api/ops/*` を `/api/*` より前に置く | T15 |
+| 2026-12-28 | T03 | 画面の URL の最後の区切りに `.` を使わない。CSP が必要かは T06 で判断する | T06, T07 |
+| 2026-12-28 | T03 | `index.html` と `config.json` は `Cache-Control: no-cache` を付けて配置する。bucket 名と distribution ID は module の output にある。OIDC provider は変数で切り替えず、T08 で作る | T08 |
+| 2026-12-28 | T03 | 存在しないファイルは 403 になる。デプロイ前の画面が 403 なのは正常 | T08, T09 |
+| 2026-12-28 | T03 | 秘密情報の parameter は `ignore_changes = all` のため、Terraform で属性を変えても反映されない | T10, T12, T14 |
+| 2026-12-28 | T03 | `destroy` を妨げる設定（deletion protection など）を付けない。`infra/` にも単体テストを置ける | T04 以降の全タスク |
