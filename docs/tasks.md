@@ -29,9 +29,9 @@
 | T05 | 掲示板 API | 1 | T04 | 完了 | #11 | #12 |
 | T06 | ユーザサービス画面 | 1 | T05 | 完了 | #13 | #14 |
 | T07 | 管理画面（ログイン、投稿管理） | 1 | T06 | 完了 | #15 | #16 |
-| T08 | デプロイ手段 | 1 | T07 | 進行中 | - | - |
-| T09 | フェーズ 1 の結合テスト | 1 | T08、UW-1〜UW-3 | 未着手 | - | - |
-| T10 | 監視（アラーム、外形監視） | 2 | T08 | 未着手 | - | - |
+| T08 | デプロイ手段 | 1 | T07 | 完了 | #17 | #18 |
+| T09 | フェーズ 1 の結合テスト | 1 | T08、UW-1〜UW-3 | 保留 | - | - |
+| T10 | 監視（アラーム、外形監視） | 2 | T08 | 進行中 | - | - |
 | T11 | インシデントの記録と集約 | 2 | T10 | 未着手 | - | - |
 | T12 | Slack 通知 | 2 | T11、Q-5 | 未着手 | - | - |
 | T13 | 調査用 tool と読み取り専用の権限 | 2 | T08、T11 | 未着手 | - | - |
@@ -204,13 +204,13 @@
 
 | ID | 時期 | 内容 | 止まるタスク | 状態 |
 |---|---|---|---|---|
-| UW-1 | T03 の後（UW-2 の直前まででよい） | Terraform の state の置き場所の準備、変数の値（Budgets の通知先など）の設定 | T09 | 未着手 |
-| UW-2 | T08 の後 | フェーズ 1 の `terraform plan` / `apply`（T03〜T08 の分をまとめて行う）。その後、GitHub に role の ARN（secret）と `DEPLOY_ENABLED`（variable）を登録し、デプロイの workflow を実行する | T09 | 未着手 |
-| UW-3 | UW-2 の後 | Cognito で検証用アカウント（一般ユーザ 2 つ、管理者 1 つ）を発行 | T09 | 未着手 |
+| UW-1 | T03 の後（UW-2 の直前まででよい） | Terraform の state の置き場所の準備、変数の値（Budgets の通知先など）の設定 | T09 | 依頼済み |
+| UW-2 | T08 の後 | フェーズ 1 の `terraform plan` / `apply`（T03〜T08 の分をまとめて行う）。その後、GitHub に role の ARN（secret）と `DEPLOY_ENABLED`（variable）を登録し、CI workflow を手動で実行する（手順書 4、5、7 章） | T09 | 依頼済み |
+| UW-3 | UW-2 の後 | Cognito で検証用アカウント（一般ユーザ 2 つ、管理者 1 つ）を発行 | T09 | 依頼済み |
 | UW-4 | T10 と UW-2 の後 | 外形監視用アカウントの発行と、認証情報の SSM への登録 | T17 | 未着手 |
 | UW-5 | T12 の後 | Slack 側の連携設定と、認証情報の SSM への登録 | T17 | 未着手 |
 | UW-6 | T14 の後 | Claude Console で専用 API key の発行、spend limit（月 5 USD）と、使用モデルに必要なデータ保持の設定、API key の SSM への登録 | T17 | 未着手 |
-| UW-7 | T16 の後 | フェーズ 2 の `terraform plan` / `apply`。その後、デプロイの workflow を実行し、管理画面で自動調査を有効にする | T17 | 未着手 |
+| UW-7 | T16 の後 | フェーズ 2 の `terraform plan` / `apply`。その後、CI workflow を手動で実行し（`docs/runbook/deploy.md` 1 章）、管理画面で自動調査を有効にする | T17 | 未着手 |
 | UW-8 | いつでもよい | Lambda の同時実行数の上限を 1,000 に引き上げる申請（Service Quotas、東京リージョン） | なし（承認後に `bbs-api` の上限を設定する） | 申請済み（2026-12-28、承認待ち） |
 | UW-9 | T08 の着手前 | `master` の branch protection の設定（CI の `app` と `infra` の成功を必須にし、管理者は対象外） | なし | 完了（2026-12-28） |
 | UW-10 | UW-2 の翌日以降 | cost allocation tag `Project` の有効化（[手順書](runbook/aws-setup.md) 6 章）。有効にするまで予算の通知は届かない | なし | 未着手 |
@@ -368,3 +368,11 @@
 | 2026-12-28 | T07 | 管理画面の成果物は `npm run build -w apps/admin-web` で `apps/admin-web/dist/` にできる。`config.json` には `admin_web_client_id` を使う | T08 |
 | 2026-12-28 | T07 | AWS 上で、`cognito:groups` による管理者の判定を確かめる。group から外しても、発行済みの access token は最長 1 時間有効。スレッドの削除が途中で失敗したまま画面を離れると再実行できないが、残った item は利用者に見えず影響もない | T09 |
 | 2026-12-28 | T07 | 画面は `apps/admin-web/src/app.tsx` に経路と link を足し、API は `useAuth()` の `request` で呼ぶ（method は GET、POST、DELETE だけ。ほかは `packages/web-shared/src/request.ts` の型に足す）。`/` は今 `/threads` に移る。テストの補助は `@self-healing-bbs/web-shared/test-support` | T15 |
+| 2026-12-28 | T09 | 保留の理由: UW-1〜UW-3 の完了と、Q-4（AI に渡す権限）の回答を待っている | T09 |
+| 2026-12-28 | T08 | デプロイの詳細は `docs/design/detail/deployment.md`、運用手順は `docs/runbook/deploy.md`。Lambda を足すときは `infra/deploy.tf` の `deploy_lambdas` に 1 行足す（key は `apps/` の directory 名、成果物は `dist/index.mjs`） | T10, T11, T14, T15 |
+| 2026-12-28 | T08 | `DEPLOY_ENABLED` の設定後は、マージすると apply より先にコードが反映される。既存の Lambda が新しいリソースや環境変数を必要とする変更は、Terraform を先にマージして apply するか、`DEPLOY_ENABLED` を一時的に外す | T10 以降の全タスク |
+| 2026-12-28 | T08 | `pull_request_target`、`workflow_run`、`issue_comment` を使う workflow は追加しない（OIDC の `sub` が `master` と同じになるため） | T10 以降の全タスク |
+| 2026-12-28 | T08 | 履歴は `/self-healing-bbs/deploy/history/{app}`（最初の値は `{}`）、コードは `source/{commit}/{path}`（`apps/`、`packages/`、`infra/`）。コードも設定も変わらないデプロイは履歴に残らない | T13 |
+| 2026-12-28 | T08 | F-1 の復旧手順は `docs/runbook/deploy.md` の 2〜3 章を案内する。rollback すると自動デプロイ全体が止まり、修正のマージ後に CI workflow を手動実行すると再開する | T14, T16 |
+| 2026-12-28 | T08 | AWS 上で、OIDC の認証、デプロイ後の `terraform plan` が `No changes.` になること、公開 log の mask、rollback、停止、再開も確認する | T09 |
+| 2026-12-28 | T10 | UW-2 の apply と T10 のマージが前後しうる。監視を含む apply を先に行っても成立するよう、監視は変数で有効にするまで動かさない | T10, T17 |
