@@ -53,8 +53,8 @@ AI 向けの詳しいルールは [CLAUDE.md](CLAUDE.md) にあります。
 | 文書 | 保存先 | 状態 |
 |---|---|---|
 | 要求定義 | [docs/requirements.md](docs/requirements.md) | 作成済み |
-| タスク一覧 | `docs/tasks.md` | 未作成 |
-| 作業記録 | `docs/work-log.md` | 未作成 |
-| 基本設計書 | `docs/design/basic-design.md` | 未作成 |
+| タスク一覧 | [docs/tasks.md](docs/tasks.md) | 作成済み |
+| 作業記録 | [docs/work-log.md](docs/work-log.md) | 作成済み |
+| 基本設計書 | [docs/design/basic-design.md](docs/design/basic-design.md) | 作成済み |
 | 詳細設計書 | `docs/design/detail/` | 未作成 |
 | 結合テスト仕様書（Excel） | `docs/test/integration-test-spec.xlsx` | 未作成 |
