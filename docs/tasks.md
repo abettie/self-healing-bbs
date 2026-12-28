@@ -32,7 +32,7 @@
 | T08 | デプロイ手段 | 1 | T07 | 完了 | #17 | #18 |
 | T09 | フェーズ 1 の結合テスト | 1 | T08、UW-1〜UW-3 | 保留 | - | - |
 | T10 | 監視（アラーム、外形監視） | 2 | T08 | 完了 | #19 | #20 |
-| T11 | インシデントの記録と集約 | 2 | T10 | 進行中 | - | - |
+| T11 | インシデントの記録と集約 | 2 | T10 | 完了 | #21 | #22 |
 | T12 | Slack 通知 | 2 | T11、Q-5 | 未着手 | - | - |
 | T13 | 調査用 tool と読み取り専用の権限 | 2 | T08、T11 | 未着手 | - | - |
 | T14 | 調査エージェント | 2 | T12、T13 | 未着手 | - | - |
@@ -381,3 +381,9 @@
 | 2026-12-28 | T10 | 新しい Lambda の build script は `node ../../scripts/build-lambda.mjs` にする | T11, T14, T15 |
 | 2026-12-28 | T10 | `probe_failed` の `apiRequestId` は、HTTP API の access log の `requestId` と突き合わせるための値 | T13 |
 | 2026-12-28 | T10 | 検知時間の見込みは通常最大約 3 分で、まれに超える。仮のコードは障害があっても正常に見えるため、デプロイ前に監視を有効にしない | T17 |
+| 2026-12-28 | T11 | 詳細は `docs/design/detail/incident.md`。`apps/incident-handler/src/index.ts` の `notify` を差し替える（`kind` は `OPENED`、`REOPENED`、`RESOLVED`）。`MONITORING_STOPPED` を「回復」と書かない。まれに重複や順序の逆転がある。on-failure destination とアラーム 6 の通知先は未接続 | T12 |
+| 2026-12-28 | T11 | `startInvestigation` を渡し、`lambda:InvokeFunction` の権限を足す。依頼はまれに重複するため、`PENDING` → `RUNNING` を条件付きで書き、不成立なら終了する。`PENDING` や `RUNNING` のまま残ったものを `FAILED` にする処理は未実装 | T14 |
+| 2026-12-28 | T11 | `META` は `UpdateItem` で自分の属性だけを更新し、transaction の競合は自分で再試行する。費用の上限は `SETTINGS`、`USAGE#{年月}`、`skipReason` に足せる | T14 |
+| 2026-12-28 | T11 | 一覧は GSI1（`gsi1pk = INCIDENTS`）の降順。table の読み書きは `packages/incident-store` を使う。`SETTINGS` の書き込みは T15 で作る。有効にしても、作成済みのインシデントは調査されない | T15 |
+| 2026-12-28 | T11 | `incident-handler` をデプロイしてから監視を有効にする。`ALARM_NAMES` は環境変数なので、アラーム名を変えたら apply の後にデプロイの手動実行が必要 | T17 |
+| 2026-12-28 | - | 7 日枠が 95% に達したため、T11 の完了後に割り当てを停止した。リセット（2027-01-01 17:00）後に消費率を確認して再開する。次は、UW-1〜UW-3 と Q-4 が済んでいれば T09、まだなら T12（Q-5 の回答が必要）、Q-5 も未回答なら T13 | T09, T12, T13 |
