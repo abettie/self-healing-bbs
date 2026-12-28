@@ -1,0 +1,16 @@
+{
+  "name": "@self-healing-bbs/incident-store",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1197.0",
+    "@aws-sdk/lib-dynamodb": "^3.1197.0",
+    "uuid": "^14.0.3"
+  }
+}

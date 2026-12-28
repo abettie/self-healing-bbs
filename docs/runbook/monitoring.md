@@ -59,18 +59,20 @@
 
 次の 3 つを、この順に済ませておく。
 
-1. 監視を含む最新の `master` での `terraform apply`（監視は無効のまま）
+1. 監視と `incident-handler` を含む最新の `master` での `terraform apply`（監視は無効のまま）
 2. CI workflow の手動実行（[デプロイの運用手順](deploy.md) 1 章）
 3. 1 章のアカウントの登録
 
-`probe` がデプロイ済みであることを確認する。
+`probe` と `incident-handler` がデプロイ済みであることを確認する。
 
 ```bash
-aws lambda get-alias --region ap-northeast-1 --function-name shbbs-probe --name live \
-  --query FunctionVersion --output text
+for name in shbbs-probe shbbs-incident-handler; do
+  aws lambda get-alias --region ap-northeast-1 --function-name "$name" --name live \
+    --query FunctionVersion --output text
+done
 ```
 
-`1` などの数字なら正しい。`$LATEST` の場合は未デプロイなので、上の 2 を行う。
+どちらも `1` などの数字なら正しい。`$LATEST` の場合は未デプロイなので、上の 2 を行う。
 
 ### 2.2 手動で 1 回実行する
 
@@ -118,7 +120,7 @@ aws cloudwatch describe-alarms --region ap-northeast-1 --alarm-name-prefix shbbs
   --query 'MetricAlarms[].[AlarmName,StateValue]' --output text
 ```
 
-5 個とも `OK` なら完了である。`shbbs-probe-failure` だけが `ALARM` の場合は、さらに 5 分待っても戻らなければ 3 章で調べる。
+6 個とも `OK` なら完了である。`shbbs-probe-failure` だけが `ALARM` の場合は、さらに 5 分待っても戻らなければ 3 章で調べる。
 
 ## 3. アラームの原因を調べる
 
@@ -129,6 +131,7 @@ aws cloudwatch describe-alarms --region ap-northeast-1 --alarm-name-prefix shbbs
 | `shbbs-bbs-api-throttles` | `bbs-api` が同時実行数の上限に達した |
 | `shbbs-dynamodb-errors` | 投稿 table の操作に失敗した |
 | `shbbs-probe-failure` | 外形監視が失敗した、または動いていない |
+| `shbbs-incident-handler-errors` | 障害の記録の処理が失敗した。掲示板の障害ではない。`/aws/lambda/shbbs-incident-handler` の log を見る |
 
 外形監視がどの段階で失敗したかは、次のコマンドで分かる（直近 30 分）。
 
@@ -150,4 +153,4 @@ aws logs tail /aws/lambda/shbbs-probe --region ap-northeast-1 --since 30m --form
 
 ## 4. 監視を止める
 
-`infra/terraform.tfvars` の `monitoring_enabled` を `false` にし、`plan` と `apply` を行う。アラーム 5 個が削除され、定期実行が止まる。再開するときは 2.2 から行う。
+`infra/terraform.tfvars` の `monitoring_enabled` を `false` にし、`plan` と `apply` を行う。上の表の `shbbs-incident-handler-errors` 以外のアラーム 5 個が削除され、外形監視の定期実行が止まる。未解決のインシデントがあれば、5 分ほどで「監視の停止」として完了になる。再開するときは 2.2 から行う。
