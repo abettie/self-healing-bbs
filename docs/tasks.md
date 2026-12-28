@@ -24,8 +24,8 @@
 | T01 | 基本設計 | 準備 | - | 完了 | #1 | #2 |
 | T02 | 開発基盤（静的チェック、単体テスト、CI） | 準備 | T01 | 完了 | #3 | #4 |
 | T03 | Terraform の土台と画面の配信基盤 | 1 | T02 | 完了 | #5 | #6 |
-| T04 | 認証と API の骨格 | 1 | T03 | 進行中 | - | - |
-| T18 | 記録用 branch での CI 実行 | 準備 | T02 | 未着手 | - | - |
+| T04 | 認証と API の骨格 | 1 | T03 | 完了 | #7 | #8 |
+| T18 | 記録用 branch での CI 実行 | 準備 | T02 | 進行中 | - | - |
 | T05 | 掲示板 API | 1 | T04 | 未着手 | - | - |
 | T06 | ユーザサービス画面 | 1 | T05 | 未着手 | - | - |
 | T07 | 管理画面（ログイン、投稿管理） | 1 | T06 | 未着手 | - | - |
@@ -347,3 +347,11 @@
 | 2026-12-28 | T03 | 存在しないファイルは 403 になる。デプロイ前の画面が 403 なのは正常 | T08, T09 |
 | 2026-12-28 | T03 | 秘密情報の parameter は `ignore_changes = all` のため、Terraform で属性を変えても反映されない | T10, T12, T14 |
 | 2026-12-28 | T03 | `destroy` を妨げる設定（deletion protection など）を付けない。`infra/` にも単体テストを置ける | T04 以降の全タスク |
+| 2026-12-28 | T04 | 詳細は `docs/design/detail/auth-and-api.md`。経路は `apps/bbs-api/src/app.ts` に足す（API Gateway の変更は不要）。利用者は `c.get('user')`、管理者の限定は `requireAdmin`、入力エラーは `ApiError`。投稿者の判定は `user.id`、表示は `user.name` | T05 |
+| 2026-12-28 | T04 | DynamoDB の client は `awsClientConfig` で作り、`logDynamoDbErrors(client, logger)` を 1 度呼ぶ。table の権限は `module.bbs_api.role_name` に足す。`getSettings()` はまだどの経路からも使っていない（文字数の上限の初期値は、題名 100、本文 2000） | T05 |
+| 2026-12-28 | T04 | client ID と user pool ID は Terraform の output にある。HTTP API 自身のエラーは `{"message"}` でアプリの形と違うため、status で判断する。ID token を送ると 403。権限の変更や無効化の反映に最大 1 時間かかる | T06, T07 |
+| 2026-12-28 | T04 | `npm run build -w apps/bbs-api` が作る `dist/index.mjs` と source map を zip の直下に置く。`deploy/target/*` は未作成。手順書の 7 章に追記する | T08 |
+| 2026-12-28 | T04 | HTTP API が `cognito:groups` を渡す形は公式文書に記載がない。AWS 上で管理者が `isAdmin: true` になることを確かめる。手順書 8 章（アカウントの発行、UW-3）のコンソールの項目名も未確認 | T09 |
+| 2026-12-28 | T04 | metric filter は `{ $.event = "dynamodb_error" }`。`probe` の client には refresh token の flow がない | T10 |
+| 2026-12-28 | T04 | Lambda は `infra/modules/lambda` で作れる（デプロイ前は仮のコードが 503 を返す） | T10, T11, T14, T15 |
+| 2026-12-28 | T04 | `packages/shared` の `redact()`（T13）と `createApi()`（T15）を再利用できる | T13, T15 |
