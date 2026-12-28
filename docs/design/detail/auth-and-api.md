@@ -8,7 +8,7 @@
 | 前提 | [基本設計書](../basic-design.md) 4 章、8 章、9 章、10 章、12 章 |
 | アカウントの発行手順 | [AWS 環境の構築手順](../../runbook/aws-setup.md) 8 章 |
 
-投稿の機能（T05）、画面（T06、T07）、デプロイ（T08）、管理 API（T15）は含まない。
+投稿の機能（T05）、画面（T06、T07）、[デプロイ](deployment.md)、管理 API（T15）は含まない。
 
 ## 1. 構成
 
@@ -211,7 +211,7 @@ sequenceDiagram
     participant T as Terraform（ユーザーが apply）
     participant L as bbs-api
     participant A as alias live
-    participant C as CI（T08）
+    participant C as CI
 
     T->>L: 仮のコードで作る
     T->>A: $LATEST に向ける

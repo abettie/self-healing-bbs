@@ -3,6 +3,11 @@ output "function_name" {
   value       = aws_lambda_function.this.function_name
 }
 
+output "function_arn" {
+  description = "関数の ARN"
+  value       = aws_lambda_function.this.arn
+}
+
 output "alias_name" {
   description = "呼び出し先にする alias の名前"
   value       = aws_lambda_alias.live.name

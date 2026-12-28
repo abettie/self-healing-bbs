@@ -8,7 +8,7 @@
 | 前提 | [基本設計書](../basic-design.md) 2 章、3 章、8 章、9 章 |
 | 適用の手順 | [AWS 環境の構築手順](../../runbook/aws-setup.md) |
 
-API と認証は[認証と API の骨格](auth-and-api.md)を参照。デプロイ用の権限は T08 で足す。
+API と認証は[認証と API の骨格](auth-and-api.md)を参照。デプロイ用の権限は[デプロイ](deployment.md)を参照。
 
 ## 1. 構成
 
@@ -102,7 +102,7 @@ sequenceDiagram
 | response header | 画面は専用の policy（HSTS、Content-Security-Policy など）、API は `Managed-SecurityHeadersPolicy` |
 | 配信の範囲 | `PriceClass_200`（日本を含む） |
 
-- `Cache-Control` を持たない object は、CloudFront に 24 時間 cache される。`index.html` と `config.json` は、T08 が `Cache-Control: no-cache` を付けて配置する。
+- `Cache-Control` を持たない object は、CloudFront に 24 時間 cache される。`index.html` と `config.json` は、[デプロイ](deployment.md)の処理が `Cache-Control: no-cache` を付けて配置する。
 - Content-Security-Policy の内容と理由は[ユーザサービス画面](bbs-web.md)の 5 章を参照。
 
 ### API の経路の追加

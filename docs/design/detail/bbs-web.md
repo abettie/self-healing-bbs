@@ -7,7 +7,7 @@
 | 対応する要求 | U-1〜U-7 |
 | 前提 | [基本設計書](../basic-design.md) 4 章、9 章、13 章、[認証と API の骨格](auth-and-api.md)、[掲示板 API](posts-api.md)、[画面の配信基盤](web-delivery.md) |
 
-自己登録、プロフィール、検索、管理機能、デプロイ（T08）は含まない。
+自己登録、プロフィール、検索、管理機能、[デプロイ](deployment.md)は含まない。
 
 ## 1. 構成
 
@@ -199,7 +199,7 @@ base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 
 ## 6. `config.json`
 
-環境ごとの値は build に含めず、起動時に `/config.json` を読む。デプロイ時に CI が作る（T08）。
+環境ごとの値は build に含めず、起動時に `/config.json` を読む。デプロイ時に CI が作る（[デプロイ](deployment.md)）。
 
 ```json
 { "userPoolId": "（user pool ID）", "userPoolClientId": "（画面ごとの app client ID）" }
