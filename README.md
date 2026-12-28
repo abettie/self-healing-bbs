@@ -43,6 +43,7 @@ flowchart TD
 - 作業 branch は `master` から作り、PR も `master` に向けます。
 - PR の本文に `Close #{Issue番号}` を入れ、マージ時に Issue を閉じます。
 - マージコミットは作らず、squash merge で履歴を一直線に保ちます。
+- `master` へのマージで、AWS に自動でデプロイします（有効にするまでは動きません）。
 - コードレビューは行わず、静的チェックと自動テストの成功をマージの条件とします。
 - Terraform の plan / apply はユーザーが実行します。
 
@@ -85,5 +86,6 @@ TypeScript は、typescript-eslint が 7 系に未対応のため、6.0 系を�
 | 作業記録 | [docs/work-log.md](docs/work-log.md) | 作成済み |
 | 基本設計書 | [docs/design/basic-design.md](docs/design/basic-design.md) | 作成済み |
 | 詳細設計書 | [docs/design/detail/](docs/design/detail/) | 機能ごとに追加中 |
-| AWS 環境の構築手順 | [docs/runbook/aws-setup.md](docs/runbook/aws-setup.md) | 作成済み（デプロイの手順は T08 で追加） |
+| AWS 環境の構築手順 | [docs/runbook/aws-setup.md](docs/runbook/aws-setup.md) | 作成済み |
+| デプロイの運用手順 | [docs/runbook/deploy.md](docs/runbook/deploy.md) | 作成済み |
 | 結合テスト仕様書（Excel） | `docs/test/integration-test-spec.xlsx` | 未作成 |

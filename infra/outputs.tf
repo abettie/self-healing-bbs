@@ -62,3 +62,8 @@ output "bbs_api_function_name" {
   description = "bbs-api の関数名"
   value       = module.bbs_api.function_name
 }
+
+output "deploy_role_arn" {
+  description = "GitHub の secret の DEPLOY_ROLE_ARN に登録する値"
+  value       = aws_iam_role.deploy.arn
+}

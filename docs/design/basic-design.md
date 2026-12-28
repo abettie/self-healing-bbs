@@ -467,7 +467,7 @@ Opus 5.6 の利用上の注意 [10]:
 |---|---|---|---|---|
 | `config/bbs/*` | String | アプリ設定（文字数の上限など） | 初期値は Terraform、変更は人 | `bbs-api`、読み取り専用 role |
 | `deploy/target/*` | String | CI が使うリソース名 | Terraform | CI |
-| `deploy/history/*` | String | デプロイ履歴 | CI | CI、読み取り専用 role |
+| `deploy/history/*` | String | デプロイ履歴 | 入れ物は Terraform、値は CI | CI、読み取り専用 role |
 | `secret/probe-credentials` | SecureString | 外形監視用アカウント | 人 | `probe` |
 | `secret/claude-api-key` | SecureString | Claude の API key | 人 | `investigator` の実行 role |
 | `secret/slack` | SecureString | Slack の認証情報（T12 の方式で必要な場合だけ作る） | 人 | T12 で決める |
@@ -516,17 +516,20 @@ sequenceDiagram
     participant W as 画面の S3 と CloudFront
 
     G->>G: 静的チェック、テスト、build
+    Note over G: 文書だけの変更なら、ここで終わる
     G->>A: OIDC で一時的な認証情報を取得
     G->>A: deploy/target/* を読む
     G->>S: source/{commit}/ にコードを複製
     G->>L: コードを更新し、version を発行
     G->>L: alias live を新しい version に向ける
-    G->>A: deploy/history/{関数名} に履歴を書く
+    G->>A: deploy/history/{app} に履歴を書く
     G->>W: 画面を配置し、cache を無効化
 ```
 
 - **履歴の正本は `deploy/history/*`** とし、version、直前の version、commit、時刻、操作（deploy / rollback）を JSON で書く。更新のたびに Parameter Store が過去の値を保持するため、専用の table は要らない。CloudTrail と違い、書いた直後から読める。
-- 戻す手順は、`live` を直前の version に向け直すだけである。rollback 用の workflow を手動で実行し、同じ履歴に残す。
+- 戻す手順は、`live` を直前の version に向け直すだけである。rollback 用の workflow を手動で実行し、同じ履歴に残す。対象は Lambda だけで、画面は変更を revert してマージする。
+- 戻した後は、`master` に残る不具合が次のマージで再び反映されないよう、自動デプロイを止める。修正をマージした後の手動実行で再開する。
+- 途中で失敗したときの状態など、詳細は[詳細設計書](detail/deployment.md)を参照。
 - stack trace から TypeScript の行が分かるよう、source map を有効にする。
 
 ### 9.3 GitHub Actions の権限
@@ -539,7 +542,7 @@ sequenceDiagram
 | GitHub に登録する値 | role の ARN（secret）と、デプロイの有効化（variable `DEPLOY_ENABLED`） |
 
 - この repository の OIDC の subject は、owner と repository の ID を含む新しい形式（`repo:OWNER@OWNER-ID/REPO@REPO-ID:ref:refs/heads/master`）である。2026-07-15 より後に作られた repository の既定であり [13]、**従来の形式で信頼 policy を書くと認証に失敗する**。
-- GitHub の OIDC provider は、AWS アカウントに同じ URL で 1 つしか作れない。対象のアカウントでは未作成なので、T08 の Terraform で作る。
+- GitHub の OIDC provider は、AWS アカウントに同じ URL で 1 つしか作れない。対象のアカウントでは未作成なので、Terraform で作る（`infra/deploy.tf`）。
 - Actions の log は公開される。アカウント ID を mask し、AWS CLI の応答を log に出さない。
 - `DEPLOY_ENABLED` は、フェーズ 1 の apply が終わるまで設定しない。設定するまで、デプロイの job は何もせずに終わる。
 - フェーズ 2 の関数は、UW-7 の前にコードだけがマージされる。デプロイは `deploy/target/*` にある対象だけに行う。
@@ -692,7 +695,7 @@ npm workspaces を使う TypeScript の monorepo とする。
 |---|---|
 | F-3 の前提 | 規定値を「設定しない」とし、上限の引き上げも申請する（[10.2](#102-f-3-の扱い)） |
 | CloudWatch などの無料枠 | 同じアカウントのほかの用途では使っていない。[11 章](#11-費用の試算)の試算のまま進める |
-| GitHub の OIDC provider | 未作成。T08 の Terraform で作る |
+| GitHub の OIDC provider | 未作成。Terraform で作る（`infra/deploy.tf`） |
 
 ## 15. 出典
 
