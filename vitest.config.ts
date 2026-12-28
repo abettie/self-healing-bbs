@@ -6,6 +6,7 @@ export default defineConfig({
       'apps/*',
       'packages/*',
       { test: { name: 'scripts', include: ['scripts/**/*.test.ts'] } },
+      { test: { name: 'infra', include: ['infra/**/*.test.ts'] } },
     ],
   },
 });
