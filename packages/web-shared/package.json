@@ -1,0 +1,19 @@
+{
+  "name": "@self-healing-bbs/web-shared",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./styles.css": "./src/styles.css"
+  },
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@types/react": "^19.3.4"
+  },
+  "dependencies": {
+    "aws-amplify": "^6.22.3",
+    "react": "^19.3.1"
+  }
+}

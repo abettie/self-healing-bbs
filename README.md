@@ -65,7 +65,7 @@ npm run check:infra  # Terraform の整形と validate（AWS の認証は不要�
 | `npm run lint` | ESLint |
 | `npm run typecheck` | root と全 package の型チェック |
 | `npm run test` | Vitest |
-| `npm run build -w apps/bbs-api` | 掲示板 API を `apps/bbs-api/dist/` に build する |
+| `npm run build` | 全 app を、それぞれの `dist/` に build する（`-w apps/bbs-api` などで 1 つだけ選べる） |
 | `npm run check:infra` | `terraform fmt -check`、`init -backend=false`、`validate` |
 
 package は `apps/` か `packages/` に追加し、次を用意して `npm install` を実行します。

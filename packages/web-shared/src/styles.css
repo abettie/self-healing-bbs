@@ -1,0 +1,123 @@
+:root {
+  color-scheme: light;
+  font-family: system-ui, sans-serif;
+  line-height: 1.6;
+  color: #1a1a1a;
+  background: #fff;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+header,
+main {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-bottom: 1px solid #767676;
+}
+
+h1,
+h2,
+a,
+li,
+header span {
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: #0b4f9c;
+}
+
+ul,
+ol {
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  padding: 0.75rem 0;
+  border-bottom: 1px solid #ccc;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+}
+
+input,
+textarea {
+  display: block;
+  width: 100%;
+  padding: 0.5rem;
+  border: 1px solid #555;
+  border-radius: 4px;
+  font: inherit;
+  font-weight: 400;
+}
+
+textarea {
+  min-height: 8rem;
+  resize: vertical;
+}
+
+input:read-only,
+textarea:read-only {
+  background: #f0f0f0;
+}
+
+button {
+  min-height: 44px;
+  padding: 0.5rem 1rem;
+  border: 1px solid #0b4f9c;
+  border-radius: 4px;
+  color: #fff;
+  background: #0b4f9c;
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  border-color: #555;
+  background: #555;
+  cursor: default;
+}
+
+:focus-visible {
+  outline: 3px solid #b35c00;
+  outline-offset: 2px;
+}
+
+.error {
+  margin-bottom: 0.75rem;
+  padding: 0 1rem 0.75rem;
+  border: 2px solid #a30000;
+  color: #a30000;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  color: #4a4a4a;
+  font-size: 0.875rem;
+}
+
+.text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
