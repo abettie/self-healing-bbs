@@ -203,7 +203,7 @@
 | UW-6 | T14 の後 | Claude Console で専用 API key の発行、spend limit（月 5 USD）と、使用モデルに必要なデータ保持の設定、API key の SSM への登録 | T17 | 未着手 |
 | UW-7 | T16 の後 | フェーズ 2 の `terraform plan` / `apply`。その後、デプロイの workflow を実行し、管理画面で自動調査を有効にする | T17 | 未着手 |
 | UW-8 | いつでもよい | Lambda の同時実行数の上限を 1,000 に引き上げる申請（Service Quotas、東京リージョン） | なし（承認後に `bbs-api` の上限を設定する） | 申請済み（2026-12-28、承認待ち） |
-| UW-9 | T08 の着手前 | `master` の branch protection の設定（CI の `app` と `infra` の成功を必須にし、管理者は対象外） | なし | 依頼済み |
+| UW-9 | T08 の着手前 | `master` の branch protection の設定（CI の `app` と `infra` の成功を必須にし、管理者は対象外） | なし | 完了（2026-12-28） |
 
 - UW-4〜UW-6 は、UW-2 の後、UW-7 の前に行う（秘密情報の入れ物を UW-2 の apply で作るため）。
 - 不具合の修正で Terraform を変えたときは、`plan` / `apply` を都度依頼し、この表に行を足す。
