@@ -99,11 +99,11 @@ sequenceDiagram
 | TLS | 1.2 以上（`TLSv1.2_2021`） |
 | HTTP | 画面は HTTPS に転送、API は HTTPS だけを受け付ける |
 | cache | 画面は `Managed-CachingOptimized`、API は `Managed-CachingDisabled` |
-| response header | `Managed-SecurityHeadersPolicy`（HSTS など） |
+| response header | 画面は専用の policy（HSTS、Content-Security-Policy など）、API は `Managed-SecurityHeadersPolicy` |
 | 配信の範囲 | `PriceClass_200`（日本を含む） |
 
 - `Cache-Control` を持たない object は、CloudFront に 24 時間 cache される。`index.html` と `config.json` は、T08 が `Cache-Control: no-cache` を付けて配置する。
-- Content-Security-Policy は、接続先（Cognito）が決まる T06 で必要性を判断する。
+- Content-Security-Policy の内容と理由は[ユーザサービス画面](bbs-web.md)の 5 章を参照。
 
 ### API の経路の追加
 

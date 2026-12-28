@@ -12,6 +12,7 @@
   "scripts": {
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "build": "npm run build --workspaces --if-present",
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "typecheck": "tsc -p . && npm run typecheck --workspaces",
@@ -23,6 +24,7 @@
     "@types/node": "^24.19.5",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.77.0",

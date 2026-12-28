@@ -21,3 +21,9 @@ variable "api_routes" {
   }))
   default = []
 }
+
+variable "csp_connect_sources" {
+  description = "画面の Content-Security-Policy の connect-src に、'self' に加えて許可する接続先"
+  type        = list(string)
+  default     = []
+}

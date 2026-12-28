@@ -149,6 +149,7 @@ user pool は 1 つとし、管理者は group `admin` で区別する。
 | app client | ユーザ画面、管理画面、外形監視の 3 つ |
 | 認証 flow | 画面は SRP。外形監視は、IAM 権限が必要な `ADMIN_USER_PASSWORD_AUTH` |
 | API に渡す token | **access token だけ**。ID token はメールアドレスを含むため受け付けない（S-7） |
+| 画面での token の保管 | `sessionStorage`。理由は[詳細設計書](detail/bbs-web.md)を参照 |
 
 メールアドレスで alias ログインするため、発行時に email を検証済みにする（[手順](../runbook/aws-setup.md) 8 章）。設定の詳細は[詳細設計書](detail/auth-and-api.md)を参照。
 
@@ -663,6 +664,7 @@ npm workspaces を使う TypeScript の monorepo とする。
 │   └── ops-api/            # 管理 API
 ├── packages/
 │   ├── shared/             # logger、個人情報の除去、API の土台（認証、エラー応答）
+│   ├── web-shared/         # 画面の共通部分（ログイン、API client、基本の style）
 │   ├── incident-store/     # インシデント table の読み書き
 │   └── notifier/           # Slack 通知
 ├── infra/                  # Terraform（root module は 1 つ、領域ごとにファイルを分ける）
