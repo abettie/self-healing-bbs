@@ -1,0 +1,18 @@
+# 環境変数と秘密情報
+.env*
+!.env.example
+*.pem
+*.key
+
+# terraform の state、変数の値、plan
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+*.tfplan
+tfplan
+.terraform/
+
+# Claude Code の手元の file
+.claude/settings.local.json
+.claude/worktrees/
