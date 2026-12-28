@@ -150,12 +150,12 @@ user pool は 1 つとし、管理者は group `admin` で区別する。
 | 認証 flow | 画面は SRP。外形監視は、IAM 権限が必要な `ADMIN_USER_PASSWORD_AUTH` |
 | API に渡す token | **access token だけ**。ID token はメールアドレスを含むため受け付けない（S-7） |
 
-メールアドレスで alias ログインするため、発行時に email を検証済みにする。手順は T04 で書く。
+メールアドレスで alias ログインするため、発行時に email を検証済みにする（[手順](../runbook/aws-setup.md) 8 章）。設定の詳細は[詳細設計書](detail/auth-and-api.md)を参照。
 
 認可は 2 段階で行う。
 
 1. HTTP API の JWT authorizer が、署名、発行元、期限、app client を検証する。route に scope `aws.cognito.signin.user.admin` を必須とし、scope を持たない ID token を拒否する [5]。
-2. Lambda が、group（管理者か）と投稿者（本人か）を検証する。
+2. Lambda が、access token であること、group（管理者か）、投稿者（本人か）を検証する。
 
 管理 API は、管理画面の app client だけを受け付け、さらに `ops-api` が group `admin` を確認する。
 
@@ -644,6 +644,7 @@ Claude Opus 5.6 の単価（100 万 token あたり）は、入力 4、cache 書
 - すべての Lambda は JSON 形式の構造化 log を出し、保持期間は 14 日とする。log group は Terraform で作る。
 - 掲示板 HTTP API の access log を有効にする。Lambda に届かない障害（F-7）の主な手がかりになる。
 - password、token、メールアドレス、投稿の本文は log に出さない（S-7）。利用者は Cognito の `sub` で表す。共通の logger に除去の処理を入れ、AI に渡す前にも同じ処理を通す。
+- 例外の message は入力の一部を含むことがあるため、log に出さない。例外の名前と stack の位置、入力の特徴（文字数、文字種など）を出す。形は[詳細設計書](detail/auth-and-api.md)で決める。
 
 ## 13. directory 構成
 
@@ -660,11 +661,11 @@ npm workspaces を使う TypeScript の monorepo とする。
 │   ├── investigator/       # 調査エージェント
 │   └── ops-api/            # 管理 API
 ├── packages/
-│   ├── shared/             # logger、個人情報の除去、共通の型
+│   ├── shared/             # logger、個人情報の除去、API の土台（認証、エラー応答）
 │   ├── incident-store/     # インシデント table の読み書き
 │   └── notifier/           # Slack 通知
 ├── infra/                  # Terraform（root module は 1 つ、領域ごとにファイルを分ける）
-│   └── modules/site/       # 画面の配信一式（2 つの画面で共用）
+│   └── modules/            # site（画面の配信一式）、lambda（関数、role、log group、alias の一式）
 ├── scripts/                # build とデプロイ
 ├── .github/workflows/      # CI、デプロイ、rollback
 └── docs/                   # 設計書、テスト仕様書、手順書（runbook/）
