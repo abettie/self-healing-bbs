@@ -38,7 +38,7 @@ export class ApiError extends Error {
   }
 }
 
-const apiError = (status: keyof typeof ERRORS): ApiError =>
+export const apiError = (status: keyof typeof ERRORS): ApiError =>
   new ApiError(status, ERRORS[status].code, ERRORS[status].message);
 
 export const requireAdmin: MiddlewareHandler<ApiEnv> = async (c, next) => {

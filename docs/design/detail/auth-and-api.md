@@ -114,6 +114,8 @@ flowchart TD
 |---|---|---|
 | `GET /api/me` | ログイン済み | 自分の `id`、`name`、`isAdmin` を返す。疎通の確認にも使う |
 
+投稿の API は[掲示板 API](posts-api.md)を参照。
+
 ### エラー応答
 
 ```json
@@ -174,7 +176,7 @@ log の種類は `event` で区別する。`apiRequestId` は access log の `re
 
 - T10 のアラームは、metric filter `{ $.event = "dynamodb_error" }` で作る。
 - DynamoDB の client に `logDynamoDbErrors()` を 1 度組み込めば、すべての操作に効く。SDK の再試行がすべて失敗したときに 1 回だけ出す。
-- 条件付き書き込みの不成立（`ConditionalCheckFailedException` と、それだけが理由の transaction の取り消し）は、正常な処理の一部なので出さない。
+- 条件付き書き込みの不成立（`ConditionalCheckFailedException` と、それだけが理由の transaction の取り消し）と、transaction の競合（`TransactionConflict`）は、正常な処理の一部なので出さない。競合は呼び出し側が再試行し、尽きたら `request_failed` に出る。
 
 ### 秘密情報と本文を出さない仕組み
 
@@ -198,7 +200,7 @@ module `infra/modules/lambda` が、log group、実行 role、関数、alias `li
 | runtime、architecture | `nodejs24.x`、arm64 |
 | timeout、memory | 5 秒、256 MB |
 | reserved concurrency | 変数 `bbs_api_reserved_concurrency`。**既定は「設定しない」** |
-| 権限 | 自分の log group への書き込み、`config/bbs/*` の読み取り |
+| 権限 | 自分の log group への書き込み、`config/bbs/*` の読み取り、[投稿 table の読み書き](posts-api.md#4-投稿-table) |
 
 AWS SDK の timeout は Lambda の 5 秒より短くし（1 回あたり接続 1 秒、応答 1.5 秒、再試行 1 回）、打ち切られる前に失敗を log に残す。
 

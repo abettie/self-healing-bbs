@@ -24,12 +24,15 @@ const tableNamesOf = (input: CommandInput): string[] => [
   ),
 ];
 
-// 条件付き書き込みの不成立は、正常な処理の一部
+const EXPECTED_REASONS = new Set(['None', 'ConditionalCheckFailed', 'TransactionConflict']);
+
+// 条件付き書き込みの不成立と transaction の競合は、正常な利用でも起こる
 const isExpected = ({ name, CancellationReasons }: DynamoDbError): boolean =>
   name === 'ConditionalCheckFailedException' ||
+  name === 'TransactionConflictException' ||
   (name === 'TransactionCanceledException' &&
     !!CancellationReasons?.length &&
-    CancellationReasons.every(({ Code }) => Code === 'None' || Code === 'ConditionalCheckFailed'));
+    CancellationReasons.every(({ Code }) => EXPECTED_REASONS.has(Code ?? '')));
 
 /** この client のすべての操作の失敗を、再試行が尽きたときに 1 回だけ log に出す。 */
 export const logDynamoDbErrors = (client: DynamoDBClient, logger: Pick<Logger, 'error'>): void => {
