@@ -28,8 +28,8 @@
 | T18 | 記録用 branch での CI 実行 | 準備 | T02 | 完了 | #9 | #10 |
 | T05 | 掲示板 API | 1 | T04 | 完了 | #11 | #12 |
 | T06 | ユーザサービス画面 | 1 | T05 | 完了 | #13 | #14 |
-| T07 | 管理画面（ログイン、投稿管理） | 1 | T06 | 進行中 | - | - |
-| T08 | デプロイ手段 | 1 | T07 | 未着手 | - | - |
+| T07 | 管理画面（ログイン、投稿管理） | 1 | T06 | 完了 | #15 | #16 |
+| T08 | デプロイ手段 | 1 | T07 | 進行中 | - | - |
 | T09 | フェーズ 1 の結合テスト | 1 | T08、UW-1〜UW-3 | 未着手 | - | - |
 | T10 | 監視（アラーム、外形監視） | 2 | T08 | 未着手 | - | - |
 | T11 | インシデントの記録と集約 | 2 | T10 | 未着手 | - | - |
@@ -365,3 +365,6 @@
 | 2026-12-28 | T06 | inline の script と style、`data:` の画像、外部の font は CSP で動かない。接続先を増やすときは `infra/sites.tf` の `csp_connect_sources` に足す | T07, T15 |
 | 2026-12-28 | T06 | `config.json` は `{"userPoolId","userPoolClientId"}` の形で、画面ごとに作る（client ID は output の `bbs_web_client_id` と `admin_web_client_id`）。画面の成果物は `npm run build -w apps/bbs-web` で `apps/bbs-web/dist/` にできる | T08 |
 | 2026-12-28 | T06 | AWS 上で、ログイン、初回のパスワード変更、token の更新、CSP の header を確かめる。ログアウト後も発行済みの access token は最長 1 時間有効（仕様） | T09 |
+| 2026-12-28 | T07 | 管理画面の成果物は `npm run build -w apps/admin-web` で `apps/admin-web/dist/` にできる。`config.json` には `admin_web_client_id` を使う | T08 |
+| 2026-12-28 | T07 | AWS 上で、`cognito:groups` による管理者の判定を確かめる。group から外しても、発行済みの access token は最長 1 時間有効。スレッドの削除が途中で失敗したまま画面を離れると再実行できないが、残った item は利用者に見えず影響もない | T09 |
+| 2026-12-28 | T07 | 画面は `apps/admin-web/src/app.tsx` に経路と link を足し、API は `useAuth()` の `request` で呼ぶ（method は GET、POST、DELETE だけ。ほかは `packages/web-shared/src/request.ts` の型に足す）。`/` は今 `/threads` に移る。テストの補助は `@self-healing-bbs/web-shared/test-support` | T15 |
