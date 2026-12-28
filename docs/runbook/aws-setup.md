@@ -8,6 +8,7 @@ AWS 環境を最初に作るときの手順である。上から順に実行す�
 | 初回の apply（UW-2） | 4〜5 | **T08 の完了後**に 1 回だけ。T03〜T08 の分をまとめて反映する |
 | 予算の通知の有効化 | 6 | apply の翌日以降 |
 | アプリのデプロイ（UW-2） | 7 | T08 が追記する |
+| アカウントの発行（UW-3） | 8 | デプロイの後 |
 
 ## 1. 前提の確認
 
@@ -139,6 +140,16 @@ done
 
 証明書や名前解決のエラーが出なければ、配信の基盤はできている。
 
+API が、認証のない要求を拒否することも確認する。
+
+```bash
+for host in bbs bbs-admin; do
+  curl -sS -w " $host: %{http_code}\n" "https://$host.sandbox01.makedara.work/api/me"
+done
+```
+
+2 つとも `{"message":"Unauthorized"}` と **401** になれば正しい。
+
 ## 6. 予算の通知を有効にする
 
 予算は tag `Project` の付いた費用だけを数える。tag を有効にするまでは費用が 0 と計算され、**通知は届かない**。tag は、リソースを作ってから一覧に現れるまで最大 24 時間かかるため、apply の翌日以降に行う。
@@ -153,7 +164,62 @@ AWS Organizations を使っている場合、この操作は管理アカウン�
 
 T08 で追記する。
 
-## 8. つまずきやすい点
+## 8. アカウントを発行する
+
+掲示板には登録画面がなく、アカウントは AWS コンソールで発行する。検証用として次の 3 つを作る。
+
+| User name | Email address | group |
+|---|---|---|
+| `user01` | `user01@example.com` | なし |
+| `user02` | `user02@example.com` | なし |
+| `admin01` | `admin01@example.com` | `admin` |
+
+> - **実在する個人の氏名やメールアドレスは使わない**。`example.com` は例示用のドメインで、メールは誰にも届かない。
+> - User name は、投稿者の名前として利用者全員に表示される。後から変更できない。
+
+### ユーザを作る
+
+1. AWS コンソールの[東京リージョンの Cognito](https://ap-northeast-1.console.aws.amazon.com/cognito/v2/idp/user-pools?region=ap-northeast-1) で、user pool `shbbs-users` を開く。
+2. 「Users」→「Create user」を押す。
+3. 次のとおり入力し、「Create user」を押す。
+
+| 項目 | 値 |
+|---|---|
+| Invitation message | **Don't send an invitation** |
+| User name | 上の表の値 |
+| Email address | 上の表の値 |
+| Mark email address as verified | **チェックを入れる** |
+| Temporary password | 「Set a password」を選び、仮の password を入力する |
+
+- password は 12 文字以上で、英大文字、英小文字、数字をすべて含める。ほかのサービスと同じものは使わない。
+- 「Mark email address as verified」を忘れると、**メールアドレスでログインできない**。作成後でも、ユーザの画面の「User attributes」→「Edit」で検証済みにできる。
+
+### 管理者にする
+
+1. 「Users」で `admin01` を開く。
+2. 「Group memberships」の「Add user to group」で `admin` を選び、追加する。
+
+group の変更は、次にログインしたときから有効になる。
+
+### 初回のログイン
+
+作った直後の状態は「Force change password」で、最初のログインで本番の password に変更する。仮の password の期限は 7 日で、過ぎたらユーザを削除して作り直す。
+
+password を忘れた場合、メールでの再設定はできない。ユーザの画面の「Actions」→「Reset password」は使わず、次のコマンドで設定し直す。値は画面と履歴に残さないよう、入力を求める形にしている。
+
+```bash
+POOL_ID=$(terraform -chdir=infra output -raw cognito_user_pool_id)
+read -rs -p "新しい password: " NEW_PASSWORD && echo
+aws cognito-idp admin-set-user-password --region ap-northeast-1 \
+  --user-pool-id "$POOL_ID" --username user01 --password "$NEW_PASSWORD" --permanent
+unset NEW_PASSWORD
+```
+
+### 無効にする
+
+「Users」で対象を開き、「Actions」→「Disable user access」を押す。ログイン中の利用者が API を使えなくなるまで、最大 1 時間かかる。
+
+## 9. つまずきやすい点
 
 | 症状 | 原因と対応 |
 |---|---|
@@ -165,10 +231,12 @@ T08 で追記する。
 | 証明書の検証が終わらない | NS 委譲を確認する。`dig +short NS sandbox01.makedara.work` が hosted zone の NS と一致するか比べる |
 | `CNAMEAlreadyExists` | 同じドメインを使う別の distribution がある。そちらの設定を外す |
 | レコードが `already exists` で失敗する | 同じ名前のレコードを手で作っている。不要なことを確かめて削除し、やり直す |
+| 正しい password なのにメールアドレスでログインできない | email が検証済みになっていない。8 章の「ユーザを作る」を確認する |
+| ログインできるが API が 503 を返す | アプリが未デプロイで、仮のコードが動いている。7 章を行う |
 | apply の直後に名前解決できない | DNS の反映待ち。数分待つ |
 | `Saved plan is stale` | plan の後に state が変わった。`plan` からやり直す |
 
-## 9. すべて削除する
+## 10. すべて削除する
 
 `terraform destroy` で、本プロジェクトのリソースを、**秘密情報と投稿データを含めてすべて**削除する。元には戻せない。既存の hosted zone は残る。CloudFront の削除に時間がかかる。
 

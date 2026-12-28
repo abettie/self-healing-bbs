@@ -32,3 +32,33 @@ output "secret_parameter_names" {
   description = "人が値を上書きする SSM parameter の名前"
   value       = [for p in aws_ssm_parameter.secret : p.name]
 }
+
+output "cognito_user_pool_id" {
+  description = "Cognito の user pool の ID"
+  value       = aws_cognito_user_pool.main.id
+}
+
+output "bbs_web_client_id" {
+  description = "ユーザ画面の app client ID"
+  value       = aws_cognito_user_pool_client.this["bbs_web"].id
+}
+
+output "admin_web_client_id" {
+  description = "管理画面の app client ID"
+  value       = aws_cognito_user_pool_client.this["admin_web"].id
+}
+
+output "probe_client_id" {
+  description = "外形監視の app client ID"
+  value       = aws_cognito_user_pool_client.this["probe"].id
+}
+
+output "bbs_api_endpoint" {
+  description = "掲示板 API の endpoint（画面は CloudFront の /api/ を使う）"
+  value       = aws_apigatewayv2_api.bbs.api_endpoint
+}
+
+output "bbs_api_function_name" {
+  description = "bbs-api の関数名"
+  value       = module.bbs_api.function_name
+}

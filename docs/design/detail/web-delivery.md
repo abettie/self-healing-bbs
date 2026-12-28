@@ -8,7 +8,7 @@
 | 前提 | [基本設計書](../basic-design.md) 2 章、3 章、8 章、9 章 |
 | 適用の手順 | [AWS 環境の構築手順](../../runbook/aws-setup.md) |
 
-API、認証、デプロイ用の権限は含まない。それぞれ T04、T08 で足す。
+API と認証は[認証と API の骨格](auth-and-api.md)を参照。デプロイ用の権限は T08 で足す。
 
 ## 1. 構成
 
@@ -27,7 +27,7 @@ flowchart LR
         CF -->|"既定の path（OAC で署名）"| S3
     end
 
-    CF -.->|"/api/*（T04 以降で追加）"| API["HTTP API"]
+    CF -->|"/api/*"| API["HTTP API"]
 ```
 
 2 つの画面は同じ構成なので、module `infra/modules/site` を 2 回使う。
@@ -107,7 +107,7 @@ sequenceDiagram
 
 ### API の経路の追加
 
-module の変数 `api_routes` に、評価する順に並べて渡す。既定は空で、API が無くても構成として成立する。
+module の変数 `api_routes` に、評価する順に並べて渡す。現在は両方の画面が `/api/*` だけを渡している。次は、T15 で管理 API を足した後の形である。
 
 ```hcl
 module "admin_site" {
