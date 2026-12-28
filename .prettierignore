@@ -1,0 +1,9 @@
+package-lock.json
+
+# 生成物
+dist/
+coverage/
+.terraform/
+
+# Markdown は対象外（日本語の表の桁揃えで、大きな整形差分が出るため）
+*.md

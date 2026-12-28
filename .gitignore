@@ -16,3 +16,8 @@ tfplan
 # Claude Code の手元の file
 .claude/settings.local.json
 .claude/worktrees/
+
+# Node.js の依存と生成物
+node_modules/
+dist/
+coverage/
