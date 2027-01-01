@@ -33,8 +33,8 @@
 | T09 | フェーズ 1 の結合テスト | 1 | T08、UW-1〜UW-3 | 保留 | - | - |
 | T10 | 監視（アラーム、外形監視） | 2 | T08 | 完了 | #19 | #20 |
 | T11 | インシデントの記録と集約 | 2 | T10 | 完了 | #21 | #22 |
-| T12 | Slack 通知 | 2 | T11、Q-5 | 進行中 | - | - |
-| T13 | 調査用 tool と読み取り専用の権限 | 2 | T08、T11 | 未着手 | - | - |
+| T12 | Slack 通知 | 2 | T11、Q-5 | 完了 | #23 | #24 |
+| T13 | 調査用 tool と読み取り専用の権限 | 2 | T08、T11 | 進行中 | - | - |
 | T14 | 調査エージェント | 2 | T12、T13 | 未着手 | - | - |
 | T15 | 管理画面（インシデント、自動調査の停止） | 2 | T07、T14 | 未着手 | - | - |
 | T16 | 想定障害の自動テスト | 2 | T14 | 未着手 | - | - |
@@ -207,10 +207,10 @@
 | UW-1 | T03 の後（UW-2 の直前まででよい） | Terraform の state の置き場所の準備、変数の値（Budgets の通知先など）の設定 | T09 | 完了（2027-01-01） |
 | UW-2 | T08 の後 | フェーズ 1 の `terraform plan` / `apply`（T03〜T08 の分をまとめて行う）。その後、GitHub に role の ARN（secret）と `DEPLOY_ENABLED`（variable）を登録し、CI workflow を手動で実行する（手順書 4、5、7 章） | T09 | 完了（2027-01-01） |
 | UW-3 | UW-2 の後 | Cognito で検証用アカウント（一般ユーザ 2 つ、管理者 1 つ）を発行 | T09 | 完了（2027-01-01） |
-| UW-4 | UW-2 の後 | 外形監視用アカウントの発行と、認証情報の SSM への登録（`docs/runbook/monitoring.md` 1 章。password は自動生成） | T17 | 未着手 |
-| UW-5 | T12 の後 | Slack 側の連携設定と、認証情報の SSM への登録 | T17 | 未着手 |
+| UW-4 | UW-2 の後 | 外形監視用アカウントの発行と、認証情報の SSM への登録（`docs/runbook/monitoring.md` 1 章。password は自動生成） | T17 | 依頼済み |
+| UW-5 | UW-7 の前まで（今でも可能） | Slack workspace の認可、channel への `@Amazon Q` の招待、`infra/terraform.tfvars` の `slack_notification` の設定（`docs/runbook/slack.md` 1〜2 章。この時点では apply しない） | T17 | 依頼済み |
 | UW-6 | T14 の後 | Claude Console で専用 API key の発行、spend limit（月 5 USD）と、使用モデルに必要なデータ保持の設定、API key の SSM への登録 | T17 | 未着手 |
-| UW-7 | T16 の後 | フェーズ 2 の `terraform plan` / `apply` → CI workflow の手動実行 → `probe` を手動で 1 回実行して成功を確認 → `monitoring_enabled = true` にして再度 `apply`（`docs/runbook/monitoring.md` 2 章。デプロイ前に有効にしない）。最後に、管理画面で自動調査を有効にする | T17 | 未着手 |
+| UW-7 | T16 の後 | フェーズ 2 の `terraform plan` / `apply` → CI workflow の手動実行 → `probe` を手動で 1 回実行して成功を確認 → `monitoring_enabled = true` にして再度 `apply`（`docs/runbook/monitoring.md` 2 章。デプロイ前に有効にしない）。続けて、Slack に通知が届くことと、Slack から更新できないことを確認する（`docs/runbook/slack.md` 3 章）。最後に、管理画面で自動調査を有効にする | T17 | 未着手 |
 | UW-8 | いつでもよい | Lambda の同時実行数の上限を 1,000 に引き上げる申請（Service Quotas、東京リージョン） | なし（承認後に `bbs-api` の上限を設定する） | 申請済み（2026-12-28、承認待ち） |
 | UW-9 | T08 の着手前 | `master` の branch protection の設定（CI の `app` と `infra` の成功を必須にし、管理者は対象外） | なし | 完了（2026-12-28） |
 | UW-10 | UW-2 の翌日以降 | cost allocation tag `Project` の有効化（[手順書](runbook/aws-setup.md) 6 章）。有効にするまで予算の通知は届かない | なし | 未着手 |
@@ -392,3 +392,7 @@
 | 2027-01-01 | UW-2 | `DEPLOY_ENABLED` は設定済み。マージするとすぐにデプロイされるため、新しいコードは、次の apply の前（環境変数や権限が無い状態）でも壊れない作りにする | T12 以降の全タスク |
 | 2027-01-01 | UW-3、UW-11 | 検証用アカウント 3 つは初回のログインまで完了している（AI は初回のパスワード変更を再現できない）。認証情報は `~/.config/shbbs-test/accounts.json`。AWS は、ユーザーが用意する読み取り専用の profile だけを使う（`sandbox01` は管理者権限のため使わない） | T09, T17 |
 | 2027-01-01 | - | T09 は、読み取り専用の profile が用意され、進行中のタスクが完了したら割り当てる。それまでは後続のタスクを先に進める | T09 |
+| 2027-01-01 | T12 | 詳細は `docs/design/detail/notification.md`。調査結果の通知は `createNotifier()` の `notifyReport({ incidentId, outcome, report })`（`outcome` は `COMPLETED` か `PARTIAL`、`report` は `summary`、`impact`、`cause`、`actions` の文字列）。調査の失敗は、`FAILED` を記録した後に例外を投げ、自分では通知しない | T14 |
+| 2027-01-01 | T12 | 関数名は `shbbs-investigator`、アラーム 7 は `shbbs-investigator-errors`（通知の rule は作成済み）。on-failure destination は default の event bus。role に `events:PutEvents` と `sns:Publish`、環境変数に `NOTIFICATION_TOPIC_ARN` と `ADMIN_URL` が必要。費用の上限で調査しなかった場合の通知は T14 で決める | T14 |
+| 2027-01-01 | T12 | 通知の link 先は管理画面の `/incidents/{incidentId}`。この経路で画面を作る | T15 |
+| 2027-01-01 | T12 | Slack での見え方、EventBridge で整形した文面、絞った権限での通知は、apply の後に確かめる。検知と回復の通知は、apply の後に CI workflow を手動実行すると届き始める。`evil.example.com` のような裸のドメイン名は、Slack が自動で link にする可能性がある | T17 |
