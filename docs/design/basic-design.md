@@ -161,7 +161,7 @@ user pool は 1 つとし、管理者は group `admin` で区別する。
 
 管理画面も access token の group を見て、管理者以外にはログイン画面を出す。これは表示の出し分けで、認可は上の 2 段階で行う（[詳細設計書](detail/admin-web.md)）。
 
-管理 API は、管理画面の app client だけを受け付け、さらに `ops-api` が group `admin` を確認する。
+管理 API は、管理画面の app client だけを受け付け、さらに `ops-api` が group `admin` を確認する（[詳細設計書](detail/ops-console.md)）。
 
 ```mermaid
 sequenceDiagram
@@ -277,18 +277,26 @@ erDiagram
     }
     CONTROL {
         string partitionKey "CONTROL"
-        string sortKey "SETTINGS / LATEST / TASK#ID / ACTIVE#ID / USAGE#年月"
-        boolean enabled "自動調査の有効・無効"
+        string sortKey "LATEST / TASK#ID / ACTIVE#ID / USAGE#年月"
         string incidentId "最新のインシデント"
         number version "排他制御"
         string kind "通知や調査への引き渡し"
         number deadline "調査の期限"
         number spentMicroUsd "月の AI 費用"
     }
+    SETTINGS {
+        string partitionKey "SETTINGS"
+        string sortKey "INVESTIGATION"
+        boolean enabled "自動調査の有効・無効"
+        number version "同時の変更の検出"
+        string updatedAt
+        string updatedBy "変更した人の username"
+    }
 ```
 
 - `INCIDENT` に属する item はすべて `pk` を共有し、`expiresAt` で 90 日後に削除する。
 - `CONTROL` の `LATEST` は最新のインシデントを示す。`version` を条件に更新することで、インシデントの重複とエージェントの多重起動を防ぐ（H-3）。
+- `SETTINGS` は管理画面だけが書く。IAM で書き込み先を絞れるように、partition を分ける。
 - 通知と調査の依頼は、インシデントの更新と同じ transaction で `TASK` に書く。途中で失敗しても残り、次の実行が引き渡す。
 - 詳細は[詳細設計書](detail/incident.md)を参照。
 - DynamoDB の item は 400 KB が上限なので、tool の結果は切り詰めてから AI に渡し、渡した内容をそのまま記録する（S-6）。
@@ -517,7 +525,7 @@ Opus 5.6 の利用上の注意 [10]:
 - 登録はフェーズ 1 の apply（UW-2）の後ならいつでもよい。**UW-4〜UW-6 を済ませてからフェーズ 2 の apply（UW-7）を行う**。外形監視は、認証情報の登録とデプロイの後に、変数 `monitoring_enabled` で有効にする（[手順書](../runbook/monitoring.md)）。
 - parameter は Terraform の管理下にあるため、`terraform destroy` で秘密情報も削除される（I-7）。
 
-自動調査の設定（インシデント table の `CONTROL` / `SETTINGS`）は、初期値を「無効」とする。UW-7 の後、疎通確認（[手順書](../runbook/investigator.md)）が成功してから、管理画面で有効にする。手動の疎通確認は、無効のままでも動く。
+自動調査の設定（インシデント table の `SETTINGS`）は、初期値を「無効」とする。UW-7 の後、疎通確認（[手順書](../runbook/investigator.md)）が成功してから、管理画面で有効にする。手動の疎通確認は、無効のままでも動く。
 
 ## 9. Terraform とデプロイ
 

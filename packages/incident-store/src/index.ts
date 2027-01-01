@@ -1,3 +1,5 @@
+export { createIncidentAdminStore } from './admin-store';
+export type { IncidentAdminStore, IncidentPosition } from './admin-store';
 export { ConflictError, createIncidentStore } from './incident-store';
 export type { IncidentStore } from './incident-store';
 export {
@@ -18,6 +20,14 @@ export type {
   InvestigationStatus,
   InvestigationStep,
   InvestigationTrigger,
+  IncidentDetail,
+  IncidentPage,
+  IncidentRecord,
+  InvestigationControl,
+  InvestigationSetting,
+  InvestigationUsage,
+  NumberedStep,
+  StepPage,
   Latest,
   ReportAction,
   SkipReason,

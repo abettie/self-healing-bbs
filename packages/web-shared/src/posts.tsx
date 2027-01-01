@@ -2,8 +2,13 @@ import { ApiError } from './errors';
 
 const dateFormat = new Intl.DateTimeFormat('ja-JP', { dateStyle: 'medium', timeStyle: 'short' });
 
-export const DateTime = ({ value }: { value: string }) => (
-  <time dateTime={value}>{dateFormat.format(new Date(value))}</time>
+const secondsFormat = new Intl.DateTimeFormat('ja-JP', {
+  dateStyle: 'medium',
+  timeStyle: 'medium',
+});
+
+export const DateTime = ({ value, seconds = false }: { value: string; seconds?: boolean }) => (
+  <time dateTime={value}>{(seconds ? secondsFormat : dateFormat).format(new Date(value))}</time>
 );
 
 /** ページをまたいで重複した投稿を除く。 */

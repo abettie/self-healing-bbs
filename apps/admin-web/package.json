@@ -7,6 +7,8 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@self-healing-bbs/incident-store": "*",
+    "@self-healing-bbs/notifier": "*",
     "@self-healing-bbs/web-shared": "*",
     "@tanstack/react-query": "^5.109.0",
     "react": "^19.3.1",

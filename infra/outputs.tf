@@ -83,6 +83,11 @@ output "investigator_function_name" {
   value       = module.investigator.function_name
 }
 
+output "ops_api_function_name" {
+  description = "ops-api の関数名"
+  value       = module.ops_api.function_name
+}
+
 output "notification_topic_arn" {
   description = "通知を送る SNS topic の ARN"
   value       = aws_sns_topic.notifications.arn

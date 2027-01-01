@@ -96,3 +96,61 @@ export interface InvestigationReport {
   /** 秘密情報、URL、コマンドなどを取り除いた */
   sanitized: boolean;
 }
+
+/** 管理画面に返すインシデント */
+export interface IncidentRecord extends Incident {
+  /** 属性がなければ 'ALARM' */
+  trigger: InvestigationTrigger;
+  investigation: InvestigationStatus;
+  model?: string;
+  investigationStartedAt?: string;
+  investigationFinishedAt?: string;
+  /** 強制終了した調査にはない */
+  costUsd?: number;
+  limit?: InvestigationLimit;
+  failureReason?: string;
+}
+
+export interface IncidentPage {
+  incidents: IncidentRecord[];
+  nextCursor: string | null;
+}
+
+export interface IncidentDetail {
+  incident: IncidentRecord;
+  /** 古い順。多いときは新しいものだけ */
+  alarmEvents: AlarmEvent[];
+  alarmEventsTruncated: boolean;
+  report: InvestigationReport | null;
+}
+
+export interface NumberedStep extends InvestigationStep {
+  number: number;
+}
+
+export interface StepPage {
+  steps: NumberedStep[];
+  nextCursor: string | null;
+}
+
+export interface InvestigationSetting {
+  enabled: boolean;
+  /** 一度も変更していなければ null */
+  version: number | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+export interface InvestigationUsage {
+  /** UTC の YYYY-MM */
+  month: string;
+  spentUsd: number;
+  limitUsd: number;
+  perInvestigationUsd: number;
+  limitReached: boolean;
+}
+
+export interface InvestigationControl {
+  setting: InvestigationSetting;
+  usage: InvestigationUsage;
+}

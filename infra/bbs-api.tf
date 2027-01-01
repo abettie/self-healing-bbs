@@ -129,22 +129,7 @@ resource "aws_apigatewayv2_stage" "bbs" {
   # IP address、User-Agent、query string、header は出さない
   access_log_settings {
     destination_arn = aws_cloudwatch_log_group.bbs_api_access.arn
-    format = jsonencode({
-      requestId            = "$context.requestId"
-      requestTime          = "$context.requestTime"
-      httpMethod           = "$context.httpMethod"
-      path                 = "$context.path"
-      routeKey             = "$context.routeKey"
-      status               = "$context.status"
-      responseLatency      = "$context.responseLatency"
-      integrationRequestId = "$context.integration.requestId"
-      integrationStatus    = "$context.integrationStatus"
-      integrationLatency   = "$context.integrationLatency"
-      integrationError     = "$context.integrationErrorMessage"
-      authorizerError      = "$context.authorizer.error"
-      error                = "$context.error.message"
-      userId               = "$context.authorizer.claims.sub"
-    })
+    format          = local.api_access_log_format
   }
 }
 

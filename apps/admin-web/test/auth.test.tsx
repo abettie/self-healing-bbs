@@ -65,12 +65,17 @@ describe.each([
     await heading('投稿管理');
   });
 
-  test('起動時の復元を拒否する', async () => {
+  test.each([
+    '/threads',
+    '/incidents',
+    '/incidents/019b6400-0000-7000-8000-0000000000a1',
+    '/investigation',
+  ])('%s の起動時の復元を拒否する', async (path) => {
     const requests = recordApiRequests();
     session.groups = groups;
     signedIn();
 
-    open('/threads');
+    open(path);
 
     await expectRejected(requests);
   });

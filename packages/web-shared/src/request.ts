@@ -2,7 +2,7 @@ import type { Session } from './auth';
 import { ApiError, SESSION_EXPIRED_MESSAGE } from './errors';
 
 export interface RequestOptions {
-  method?: 'GET' | 'POST' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   signal?: AbortSignal;
 }
@@ -15,7 +15,7 @@ interface Dependencies {
 }
 
 interface ErrorBody {
-  error?: { message?: unknown; requestId?: unknown };
+  error?: { code?: unknown; message?: unknown; requestId?: unknown };
 }
 
 const NETWORK_MESSAGE = '通信できません。ネットワークの接続を確認してください';
@@ -27,6 +27,7 @@ const STATUS_MESSAGES: Record<number, string> = {
   400: '入力内容を確認してください',
   403: 'この操作を行う権限がありません',
   404: '見つかりません。削除された可能性があります',
+  409: 'ほかの変更と重なりました。最新の状態を確認してから、もう一度操作してください',
   429: '混み合っています。時間をおいてから、もう一度試してください',
 };
 
@@ -46,6 +47,7 @@ const responseError = (status: number, body: unknown): ApiError => {
     apiMessage || (STATUS_MESSAGES[status] ?? SERVER_MESSAGE),
     status,
     typeof error?.requestId === 'string' ? error.requestId : undefined,
+    typeof error?.code === 'string' ? error.code : undefined,
   );
 };
 

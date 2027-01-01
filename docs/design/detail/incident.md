@@ -7,7 +7,7 @@
 | 対応する要求 | H-3、H-10、S-4、S-8、A-4、N-2、N-11 |
 | 前提 | [基本設計書](../basic-design.md) 5.2、6 章、[監視](monitoring.md) |
 
-Slack への通知は[別の詳細設計書](notification.md)で扱う。AI による調査（[別の詳細設計書](investigator.md)）と画面（T15）は含まない。それらをつなぐ境界だけを扱う（[7 章](#7-通知と調査への引き渡し)）。
+Slack への通知は[別の詳細設計書](notification.md)で扱う。AI による調査（[別の詳細設計書](investigator.md)）と画面（[別の詳細設計書](ops-console.md)）は含まない。それらをつなぐ境界だけを扱う（[7 章](#7-通知と調査への引き渡し)）。
 
 ## 1. 要点
 
@@ -35,7 +35,7 @@ flowchart LR
 | 場所 | 内容 |
 |---|---|
 | `apps/incident-handler/` | event の受信、判定、引き渡し |
-| `packages/incident-store/` | インシデント table の読み書き。T14 と T15 も使う |
+| `packages/incident-store/` | インシデント table の読み書き。`investigator` と `ops-api` も使う |
 | `infra/incident-table.tf` | table |
 | `infra/incident-handler.tf` | Lambda、権限、EventBridge rule、定期実行、アラーム 6 |
 
@@ -155,15 +155,15 @@ table は `shbbs-incidents`（on-demand）。全体の ER 図は[基本設計書
 | 検知と回復の履歴 | `INC#{incidentId}` | `ALARM#{時刻}#{アラーム名}` | `alarmName`、`state`、`at` | 記録の 90 日後 |
 | 最新のインシデント | `CONTROL` | `LATEST` | インシデントと同じ項目（`investigation` を除く）、`version` | しない（常に 1 件） |
 | 引き渡し | `CONTROL` | `TASK#{ID}` | `kind`、`incident`、`leaseUntil` | 済んだら消す。残っても 1 日後 |
-| 自動調査の設定 | `CONTROL` | `SETTINGS` | `enabled` | しない |
+| 自動調査の設定 | `SETTINGS` | `INVESTIGATION` | `enabled`、`version`、`updatedAt`、`updatedBy` | しない |
 | 調査の過程、調査結果 | `INC#{incidentId}` | `STEP#{連番}`、`REPORT` | [調査エージェント](investigator.md#10-記録) 10 章 | 記録の 90 日後 |
 | 終わっていない調査 | `CONTROL` | `ACTIVE#{incidentId}` | `incidentId`、`deadline` | 終わったら消す。残っても 7 日後 |
 | 月の AI 費用 | `CONTROL` | `USAGE#{年月（UTC）}` | `spentMicroUsd` | しない（月に 1 件） |
 
 - ID は UUIDv7、時刻は ISO 8601（UTC、ミリ秒まで）である。
-- 一覧（T15）は GSI1 の `gsi1pk = INCIDENTS` を降順に読む。`gsi1sk` は `{openedAt}#{incidentId}` である。
+- 一覧は GSI1 の `gsi1pk = INCIDENTS` を降順に読む。`gsi1sk` は `{openedAt}#{incidentId}` である。
 - `LATEST` は、未解決の 1 件を示すとともに、再発の判定と排他制御に使う。インシデントを変える書き込みは、必ず `version` を 1 つ進める。
-- `SETTINGS` がない場合や、`enabled` が `true` 以外の場合は「無効」とみなす。Terraform では作らず、T15 の画面が書く。
+- `SETTINGS` がない場合や、`enabled` が `true` 以外の場合は「無効」とみなす。Terraform では作らず、[管理画面](ops-console.md#5-自動調査の切り替え)が書く。
 - 手動の疎通確認は、`trigger = MANUAL`、`status = RESOLVED` のインシデントとして一覧に残る。障害ではないので、画面では区別して表示する。
 - TTL による削除は、期限から数日遅れることがある [2]。
 - 記録するのはアラームの名前、状態、時刻だけである。event の `reason` や、投稿、利用者の情報は、table にも log にも入れない。

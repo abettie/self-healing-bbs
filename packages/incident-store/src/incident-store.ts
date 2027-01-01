@@ -20,6 +20,8 @@ import {
   MONTHLY_BUDGET_MICRO_USD,
   usageMonth,
 } from './budget';
+import { compact, toIncident } from './items';
+import { CONTROL, INDEX_PARTITION, incidentPk, metaKey, settingsKey, usageKey } from './keys';
 import type {
   AlarmEvent,
   Change,
@@ -34,8 +36,6 @@ import type {
   TaskKind,
 } from './types';
 
-const INDEX_PARTITION = 'INCIDENTS';
-const CONTROL = 'CONTROL';
 const TASK_PREFIX = 'TASK#';
 const LEASE_MS = 45_000;
 const DAY_SECONDS = 24 * 60 * 60;
@@ -47,34 +47,11 @@ const INVESTIGATION_DEADLINE_MS = 15 * 60_000;
 const MAX_ATTEMPTS = 5;
 
 const latestKey = { pk: CONTROL, sk: 'LATEST' };
-const settingsKey = { pk: CONTROL, sk: 'SETTINGS' };
 const taskKey = (taskId: string) => ({ pk: CONTROL, sk: `${TASK_PREFIX}${taskId}` });
-const incidentPk = (incidentId: string) => `INC#${incidentId}`;
-const metaKey = (incidentId: string) => ({ pk: incidentPk(incidentId), sk: 'META' });
 const activeKey = (incidentId: string) => ({ pk: CONTROL, sk: `${ACTIVE_PREFIX}${incidentId}` });
-const usageKey = (month: string) => ({ pk: CONTROL, sk: `USAGE#${month}` });
 
 const expiresAt = (now: Date, days: number) =>
   Math.floor(now.getTime() / 1000) + days * DAY_SECONDS;
-
-// undefined の属性は marshall できない
-const compact = <T extends object>(value: T) =>
-  Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as T;
-
-// table の key などを除いて、インシデントの項目だけを取り出す
-const toIncident = (item: Record<string, unknown>): Incident => {
-  const { incidentId, status, openedAt, alarmNames, resolvedAt, resolution, skipReason } =
-    item as unknown as Incident;
-  return compact({
-    incidentId,
-    status,
-    openedAt,
-    alarmNames,
-    resolvedAt,
-    resolution,
-    skipReason,
-  });
-};
 
 /** 読んだ後に、他の実行が書き換えた。読み直してやり直す */
 export class ConflictError extends Error {

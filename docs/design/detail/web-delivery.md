@@ -107,7 +107,7 @@ sequenceDiagram
 
 ### API の経路の追加
 
-module の変数 `api_routes` に、評価する順に並べて渡す。現在は両方の画面が `/api/*` だけを渡している。次は、T15 で管理 API を足した後の形である。
+module の変数 `api_routes` に、評価する順に並べて渡す。掲示板の画面は `/api/*` だけを、管理画面は次の 2 つを渡す。
 
 ```hcl
 module "admin_site" {

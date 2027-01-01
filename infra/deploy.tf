@@ -7,6 +7,7 @@ locals {
     "probe"            = module.probe
     "incident-handler" = module.incident_handler
     "investigator"     = module.investigator
+    "ops-api"          = module.ops_api
   }
 
   deploy_sites = {

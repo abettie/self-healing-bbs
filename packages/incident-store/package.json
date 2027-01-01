@@ -3,7 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./types": "./src/types.ts"
   },
   "scripts": {
     "typecheck": "tsc -p ."
@@ -11,6 +12,7 @@
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.1197.0",
     "@aws-sdk/lib-dynamodb": "^3.1197.0",
+    "@self-healing-bbs/shared": "*",
     "uuid": "^14.0.3"
   }
 }
