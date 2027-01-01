@@ -1,6 +1,8 @@
-import { screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
+import { StrictMode } from 'react';
 import { describe, expect, test, vi } from 'vitest';
+import { App } from '../src/app';
 import {
   apiFailure,
   button,
@@ -119,6 +121,27 @@ describe('スレッドの削除', () => {
     expect(window.location.pathname).toBe('/threads');
     expect(links()).toEqual(['題名2']);
     expect(screen.getByRole('status').textContent).toBe('スレッドを削除しました');
+  });
+
+  test('削除の通知は、再読み込みすると出ない', async () => {
+    useDetail(() => detailResponse());
+    server.use(http.delete('*/api/threads/:id', () => noContent()));
+    useThreads(summary(2));
+    confirmDelete();
+    const { user, unmount } = openAdmin(DETAIL);
+    await user.click(await deleteThreadButton());
+    await screen.findByText('スレッドを削除しました');
+
+    // open() は history.state を消すので、直接描画する
+    unmount();
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>,
+    );
+
+    await screen.findByRole('link', { name: '題名2' });
+    expect(screen.queryByText('スレッドを削除しました')).toBeNull();
   });
 
   test.each([
