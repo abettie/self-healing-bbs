@@ -37,8 +37,8 @@
 | T13 | 調査用 tool と読み取り専用の権限 | 2 | T08、T11 | 完了 | #25 | #26 |
 | T14 | 調査エージェント | 2 | T12、T13 | 完了 | #29 | #30 |
 | T15 | 管理画面（インシデント、自動調査の停止） | 2 | T07、T14 | 完了 | #31 | #32 |
-| T16 | 想定障害の自動テスト | 2 | T14 | 進行中 | - | - |
-| T17 | フェーズ 2 の結合テストと疎通確認 | 2 | T09、T15、T16、UW-4〜UW-7 | 未着手 | - | - |
+| T16 | 想定障害の自動テスト | 2 | T14 | 完了 | #33 | #34 |
+| T17 | フェーズ 2 の結合テストと疎通確認 | 2 | T09、T15、T16、UW-4〜UW-7 | 保留 | - | - |
 
 ## 3. 各タスクの内容
 
@@ -210,13 +210,13 @@
 | UW-4 | UW-2 の後 | 外形監視用アカウントの発行と、認証情報の SSM への登録（`docs/runbook/monitoring.md` 1 章。password は自動生成） | T17 | 完了（2027-01-01） |
 | UW-5 | UW-7 の前まで（今でも可能） | Slack workspace の認可、channel への `@Amazon Q` の招待、`infra/terraform.tfvars` の `slack_notification` の設定（`docs/runbook/slack.md` 1〜2 章。この時点では apply しない） | T17 | 完了（2027-01-01） |
 | UW-6 | T14 の後 | Claude Console で専用の workspace と API key の発行、spend limit（月 5 USD）、データ保持の確認、API key の SSM への登録（`docs/runbook/investigator.md` 1〜2 章） | T17 | 依頼済み |
-| UW-7 | T16 の後 | フェーズ 2 の `terraform plan` / `apply` → CI workflow の手動実行 → `probe` を手動で 1 回実行して成功を確認 → `monitoring_enabled = true` にして再度 `apply`（`docs/runbook/monitoring.md` 2 章。デプロイ前に有効にしない）。続けて、Slack に通知が届くことと、Slack から更新できないことを確認する（`docs/runbook/slack.md` 3 章）。続けて、調査エージェントの疎通確認を行い（`docs/runbook/investigator.md` 3 章。自動調査は無効のまま）、成功してから管理画面で自動調査を有効にする | T17 | 未着手 |
+| UW-7 | T16 と UW-6 の後 | フェーズ 2 の開始（`docs/runbook/phase2-start.md` の 1〜4 章、6〜10 章。上から順に行う） | T17 | 依頼済み |
 | UW-8 | いつでもよい | Lambda の同時実行数の上限を 1,000 に引き上げる申請（Service Quotas、東京リージョン） | なし（承認後に `bbs-api` の上限を設定する） | 申請済み（2026-12-28、承認待ち） |
 | UW-9 | T08 の着手前 | `master` の branch protection の設定（CI の `app` と `infra` の成功を必須にし、管理者は対象外） | なし | 完了（2026-12-28） |
 | UW-10 | UW-2 の翌日以降 | cost allocation tag `Project` の有効化（[手順書](runbook/aws-setup.md) 6 章）。有効にするまで予算の通知は届かない | なし | 未着手 |
 | UW-11 | UW-3 の後 | T09 で AI が使う AWS の読み取り専用の認証情報（profile）と、検証用アカウントの認証情報を、この PC に用意する | T09 | 完了（2027-01-01） |
 | UW-12 | いつでもよい | 結合テスト P1-706: Cognito のコンソールで `user02` を「Disable user access」にし、ログインできないことを確認してから有効に戻す | T17 | 依頼済み |
-| UW-13 | UW-7 の最初の apply とデプロイの後、監視を有効にする前 | 結合テスト P1-703〜P1-705: `plan` が `No changes.` になること、Rollback workflow（推奨は `bbs-api`。version が 1 だけなら `incident-handler`）、停止、CI workflow の手動実行による再開 | T17 | 未着手 |
+| UW-13 | UW-7 の途中（監視を有効にする前） | 結合テスト P1-703〜P1-705（`docs/runbook/phase2-start.md` の 4〜5 章） | T17 | 依頼済み |
 
 - UW-4〜UW-6 は、UW-2 の後、UW-7 の前に行う（秘密情報の入れ物を UW-2 の apply で作るため）。
 - 不具合の修正で Terraform を変えたときは、`plan` / `apply` を都度依頼し、この表に行を足す。
@@ -412,3 +412,6 @@
 | 2027-01-01 | T15 | 詳細は `docs/design/detail/ops-console.md`。自動調査の設定の item は `SETTINGS` / `INVESTIGATION` に移した（`packages/incident-store/src/keys.ts` の `settingsKey`）。管理画面用の読み書きは `createIncidentAdminStore` | T16 |
 | 2027-01-01 | T15 | 結合テストに、管理者以外の拒否、通知の link からのログイン、手動の確認の表示、切り替えと 2 つの tab での競合（409）、掲示板のドメインの `/api/ops/*` が 404 になること、`ops-api` の IAM の条件を足す | T17 |
 | 2027-01-01 | T15 | apply と CI workflow の手動実行が済むまで、インシデントと自動調査の画面には「管理 API を利用できません」と出る（想定どおり） | T17 |
+| 2027-01-01 | T17 | 保留の理由: UW-6、UW-7、UW-12、UW-13 の完了と、Q-6 の回答を待っている。5 時間枠も 80% を超えたため、割り当ての前に消費率を確認する（リセットは 2027-01-01 23:30） | T17 |
+| 2027-01-01 | T16 | 詳細は `docs/design/detail/failure-scenarios.md`（AWS 上で確認する点を含む）。P1-705 は、手順書では過去の自動デプロイの「Re-run all jobs」で確かめるため、仕様書の記述を合わせる。監視の有効化の後に、手動の疎通確認をもう 1 度行うとよい | T17 |
+| 2027-01-01 | UW-13 | rollback の確認中は、PR のマージを行わない | 司令塔 |
