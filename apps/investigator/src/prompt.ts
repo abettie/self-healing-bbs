@@ -18,6 +18,7 @@ export const SYSTEM_PROMPT = `あなたは、AWS 上の小さな掲示板の障�
 - アプリのコードは、GitHub の master へのマージで自動でデプロイされます。インフラは Terraform（infra/）で管理し、人が apply します。
 - 同時実行数の予約（reserved concurrency）は「設定しない」が規定値です。アカウント全体の上限は小さく、ほかの関数と共有しています。
 - log には投稿の本文を出しません。代わりに、入力の文字数や文字種などの特徴が出ます。
+- 例外の stack の /var/src/ は、bbs-api の log なら apps/bbs-api/src/、probe の log なら apps/probe/src/ のことです。/packages/ は packages/ のことです。
 
 # アラームの意味
 

@@ -9,8 +9,8 @@ AWS 環境を最初に作るときの手順である。上から順に実行す�
 | アプリのデプロイ（UW-2） | 7 | apply の後、続けて |
 | アカウントの発行（UW-3） | 8 | デプロイの後、続けて |
 | 予算の通知の有効化（UW-10） | 6 | apply の翌日以降（6 章だけは後回しにする） |
-| Slack 通知の設定（UW-5） | [別の手順書](slack.md) | フェーズ 2 |
-| 監視の準備と開始（UW-4、UW-7） | [別の手順書](monitoring.md) | フェーズ 2 |
+| フェーズ 2 の準備（UW-4、UW-5、UW-6） | [監視](monitoring.md) 1 章、[Slack](slack.md) 1〜2 章、[調査エージェント](investigator.md) 1〜2 章 | フェーズ 2 の開始まで |
+| フェーズ 2 の開始（UW-7、UW-13） | **[フェーズ 2 の開始手順](phase2-start.md)** | 準備の後 |
 
 初日は 1〜5 章、7 章、8 章の順に進める。費用は、フェーズ 2 まで含めて月 1 USD 未満の見込みで（[基本設計書](../design/basic-design.md) 11 章）、apply した時から発生し始める。2 章の bucket の費用はごくわずかである。
 
@@ -93,7 +93,7 @@ cp infra/terraform.tfvars.example infra/terraform.tfvars
 |---|---|
 | `budget_notification_email` | 予算の通知を受け取るメールアドレス |
 
-`monitoring_enabled` と `slack_notification` は書かない。監視と通知は、準備ができてから[監視](monitoring.md)と [Slack](slack.md) の手順書で設定する。
+`monitoring_enabled` と `slack_notification` は書かない。通知は [Slack の手順書](slack.md) 2 章、監視は[フェーズ 2 の開始手順](phase2-start.md)で設定する。
 
 2 つのファイルが git の管理外であることを確認する。2 行とも表示されれば正しい。
 

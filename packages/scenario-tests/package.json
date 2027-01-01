@@ -1,0 +1,24 @@
+{
+  "name": "@self-healing-bbs/scenario-tests",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc -p ."
+  },
+  "devDependencies": {
+    "@anthropic-ai/sdk": "^1.25.0",
+    "@aws-sdk/client-cognito-identity-provider": "^3.1197.0",
+    "@aws-sdk/client-dynamodb": "^3.1197.0",
+    "@aws-sdk/client-lambda": "^3.1197.0",
+    "@aws-sdk/client-ssm": "^3.1197.0",
+    "@aws-sdk/client-sts": "^3.1197.0",
+    "@aws-sdk/lib-dynamodb": "^3.1197.0",
+    "@hono/aws-lambda": "^1.0.4",
+    "@self-healing-bbs/incident-store": "*",
+    "@self-healing-bbs/investigation-tools": "*",
+    "@self-healing-bbs/notifier": "*",
+    "@self-healing-bbs/shared": "*",
+    "@smithy/node-http-handler": "^4.14.2",
+    "@types/aws-lambda": "^8.10.166"
+  }
+}

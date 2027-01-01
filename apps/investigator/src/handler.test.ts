@@ -36,6 +36,9 @@ const failed = async (s: Setup, reason: string) => {
   expect(s.notifyReport).not.toHaveBeenCalled();
 };
 
+const notExecuted = (message: string) =>
+  JSON.stringify({ ok: false, error: { code: 'not_executed', message } });
+
 describe('正常な終了', () => {
   test('tool を実行して記録し、報告、費用、通知を残す', async () => {
     const s = setup();
@@ -122,7 +125,16 @@ describe('正常な終了', () => {
     const results = lastMessage(s.requests[1]!);
     expect(results).toHaveLength(8);
     expect(results[7]).toMatchObject({ is_error: true, tool_use_id: 'toolu_7' });
-    expect(s.record().steps.size).toBe(6);
+    // 実行しなかった分も、Claude に渡した内容のまま、順に記録する
+    const steps = [...s.record().steps];
+    expect(steps.map(([number]) => number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(steps.map(([, step]) => step.output)).toEqual(results.map(({ content }) => content));
+    expect(steps[6]![1]).toMatchObject({
+      tool: 'get_alarms',
+      isError: true,
+      durationMs: 0,
+      output: notExecuted('1 度に実行できる tool の数を超えたため実行していません'),
+    });
   });
 
   test.each([
@@ -160,9 +172,19 @@ describe('時間の上限', () => {
     expect(lastMessage(s.requests[1]!)).toEqual([
       expect.objectContaining({
         is_error: true,
-        content: '時間の上限に達したため実行していません',
+        content: notExecuted('時間の上限に達したため実行していません'),
       }),
       notice('時間'),
+    ]);
+    expect([...s.record().steps.values()]).toEqual([
+      {
+        tool: 'get_deploy_history',
+        input: '{"app":"bbs-api"}',
+        output: notExecuted('時間の上限に達したため実行していません'),
+        isError: true,
+        startedAt: new Date(START + 7 * MINUTE + 1000).toISOString(),
+        durationMs: 0,
+      },
     ]);
     expect(s.record()).toMatchObject({ investigation: 'PARTIAL', limit: 'TIME' });
   });
@@ -283,6 +305,15 @@ describe('費用と往復の上限', () => {
       verdict: 'cause_unknown',
     });
     expect(s.requests).toHaveLength(21);
+    const { steps, report } = s.record();
+    expect(steps.size).toBe(21);
+    expect(steps.get(21)).toMatchObject({
+      tool: 'get_alarms',
+      isError: true,
+      output: notExecuted('調査の上限に達したため実行していません'),
+    });
+    // 実行していないものは数えない
+    expect(report!.checked).toBe('実行した tool: get_alarms 20 回');
   });
 });
 

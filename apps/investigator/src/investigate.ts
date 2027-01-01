@@ -8,7 +8,7 @@ import type {
   createInvestigationTools,
   ToolCallRecord,
 } from '@self-healing-bbs/investigation-tools';
-import { toToolResult } from '@self-healing-bbs/investigation-tools';
+import { skippedRecord, toToolResult } from '@self-healing-bbs/investigation-tools';
 import { SafeError } from '@self-healing-bbs/shared';
 import type { createLogger } from '@self-healing-bbs/shared';
 import { ClaudeError } from './claude';
@@ -68,13 +68,6 @@ type Messages = MessageRequest['messages'];
 type Content = Exclude<Messages[number]['content'], string>;
 type ToolUse = Extract<Message['content'][number], { type: 'tool_use' }>;
 
-const errorResult = ({ id }: ToolUse, content: string) => ({
-  type: 'tool_result' as const,
-  tool_use_id: id,
-  content,
-  is_error: true,
-});
-
 const parseJson = (text: string | undefined): unknown => {
   try {
     return JSON.parse(text ?? '');
@@ -110,7 +103,9 @@ export const investigate = async ({
   const messages: Messages = [
     { role: 'user', content: [{ type: 'text', text: firstMessage(context, now()) }] },
   ];
-  const steps: InvestigationStep[] = [];
+  // 報告に使うのは、実行した分だけ。記録の連番は、実行しなかった分も数える
+  const executed: InvestigationStep[] = [];
+  let recorded = 0;
   let limit: InvestigationLimit | undefined;
   let turns = 0;
   let cachedTokens = 0;
@@ -207,7 +202,8 @@ export const investigate = async ({
     }
   };
 
-  const record = async (records: ToolCallRecord[]) => {
+  // records の先頭の ran 件が、実行した分
+  const record = async (records: ToolCallRecord[], ran: number) => {
     const added = records.map(({ tool, input, output, isError, startedAt: at, durationMs }) => ({
       tool,
       input,
@@ -216,27 +212,35 @@ export const investigate = async ({
       startedAt: at,
       durationMs,
     }));
-    const firstNumber = steps.length + 1;
-    steps.push(...added);
+    const firstNumber = recorded + 1;
+    recorded += added.length;
+    executed.push(...added.slice(0, ran));
     await recordSteps(firstNumber, added);
   };
 
-  // すべての tool_use に、結果を返す
+  const skip = (uses: ToolUse[], reason: string) =>
+    uses.map((use) => skippedRecord(use, reason, now()));
+
+  // すべての tool_use を記録して、結果を返す
   const runTools = async (uses: ToolUse[]) => {
     if (elapsed() >= RESEARCH_DEADLINE_MS) {
-      return uses.map((use) => errorResult(use, '時間の上限に達したため実行していません'));
+      const records = skip(uses, '時間の上限に達したため実行していません');
+      await record(records, 0);
+      return records.map(toToolResult);
     }
     const remaining = Math.floor(TOOL_DEADLINE_MS - elapsed());
-    const records = await tools.execute(uses.slice(0, MAX_TOOLS_PER_TURN), {
+    const ran = await tools.execute(uses.slice(0, MAX_TOOLS_PER_TURN), {
       signal: AbortSignal.timeout(remaining),
     });
-    await record(records);
-    return [
-      ...records.map(toToolResult),
-      ...uses
-        .slice(MAX_TOOLS_PER_TURN)
-        .map((use) => errorResult(use, '1 度に実行できる tool の数を超えたため実行していません')),
+    const records = [
+      ...ran,
+      ...skip(
+        uses.slice(MAX_TOOLS_PER_TURN),
+        '1 度に実行できる tool の数を超えたため実行していません',
+      ),
     ];
+    await record(records, ran.length);
+    return records.map(toToolResult);
   };
 
   // 最後の user の message に足して、最後の報告を求める
@@ -253,7 +257,7 @@ export const investigate = async ({
   const fallback = (): InvestigationResult => ({
     outcome: 'PARTIAL',
     limit: limit!,
-    report: fallbackReport(steps, limit!),
+    report: fallbackReport(executed, limit!),
     turns,
   });
 
@@ -278,8 +282,11 @@ export const investigate = async ({
       throw new InvestigationError('REFUSED');
     }
     if (stopReason === 'tool_use') {
-      if (limit) return fallback();
       const uses = content.filter((block) => block.type === 'tool_use');
+      if (limit) {
+        await record(skip(uses, '調査の上限に達したため実行していません'), 0);
+        return fallback();
+      }
       if (!uses.length) throw new InvestigationError('INVALID_RESPONSE');
       // 空の thinking も含めて、受け取ったまま返す
       messages.push({ role: 'assistant', content });
@@ -290,7 +297,7 @@ export const investigate = async ({
     }
     if (stopReason === 'end_turn') {
       const text = content.filter((block) => block.type === 'text').at(-1)?.text;
-      const report = validateReport(parseJson(text), steps);
+      const report = validateReport(parseJson(text), executed);
       if (report) return { outcome: limit ? 'PARTIAL' : 'COMPLETED', limit, report, turns };
     } else if (stopReason !== 'max_tokens' && stopReason !== 'schema_enforcement_failed') {
       throw new InvestigationError('INVALID_RESPONSE');

@@ -522,10 +522,10 @@ Opus 5.6 の利用上の注意 [10]:
 
 この方式により、次の 2 点が決まる。
 
-- 登録はフェーズ 1 の apply（UW-2）の後ならいつでもよい。**UW-4〜UW-6 を済ませてからフェーズ 2 の apply（UW-7）を行う**。外形監視は、認証情報の登録とデプロイの後に、変数 `monitoring_enabled` で有効にする（[手順書](../runbook/monitoring.md)）。
+- 登録はフェーズ 1 の apply（UW-2）の後ならいつでもよい。**UW-4〜UW-6 を済ませてからフェーズ 2 の apply（UW-7）を行う**。外形監視は、認証情報の登録とデプロイの後に、変数 `monitoring_enabled` で有効にする（[手順書](../runbook/phase2-start.md)）。
 - parameter は Terraform の管理下にあるため、`terraform destroy` で秘密情報も削除される（I-7）。
 
-自動調査の設定（インシデント table の `SETTINGS`）は、初期値を「無効」とする。UW-7 の後、疎通確認（[手順書](../runbook/investigator.md)）が成功してから、管理画面で有効にする。手動の疎通確認は、無効のままでも動く。
+自動調査の設定（インシデント table の `SETTINGS`）は、初期値を「無効」とする。UW-7 の後、疎通確認（[手順書](../runbook/phase2-start.md)）が成功してから、管理画面で有効にする。手動の疎通確認は、無効のままでも動く。
 
 ## 9. Terraform とデプロイ
 

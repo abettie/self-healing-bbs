@@ -5,7 +5,7 @@ AI による自動調査に使う API key の登録と、動作の確認の手�
 | 内容 | 章 | 行う時期 |
 |---|---|---|
 | Claude Console の準備と API key の登録（[タスク一覧](../tasks.md)の UW-6） | 1〜2 | フェーズ 2 の apply（UW-7）まで |
-| 疎通確認 | 3 | UW-7 の apply とデプロイの後 |
+| 疎通確認 | 3 | [フェーズ 2 の開始手順](phase2-start.md) 8 章（UW-7）、key や model を変えた後 |
 | 失敗したとき、止めるとき | 4〜5 | 必要なとき |
 
 コマンドは repository の直下で、AWS を操作できる profile を使って実行する。
@@ -74,7 +74,7 @@ key は 1 度しか表示されない。**画面を閉じずに、続けて 2 �
 
 ## 3. 疎通確認をする
 
-UW-7 の apply の後、CI workflow を手動で実行して（[デプロイの運用手順](deploy.md) 1 章）、`investigator` のコードを配置してから行う。自動調査は無効のままでよい。
+`terraform apply` の後、CI workflow を手動で実行して（[デプロイの運用手順](deploy.md) 1 章）、`investigator` のコードを配置してから行う。自動調査は無効のままでよい。フェーズ 2 の開始では、同じ内容が[開始手順](phase2-start.md) 8 章にある。
 
 ### 3.1 安い model で確かめる
 

@@ -1,5 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
+import { applies, isAllowed, list } from '../../scenario-tests/src/iam-policy';
+import type { Request, Statement } from '../../scenario-tests/src/iam-policy';
 import { targetsSchema } from './targets';
 import { ACCOUNT, ALL_CALLS, type Sent, setup, targets } from './test-support';
 
@@ -30,65 +32,9 @@ const VALUES: Record<string, string> = {
   ssm_prefix: '/self-healing-bbs',
 };
 
-interface Statement {
-  Sid: string;
-  Effect: 'Allow' | 'Deny';
-  Action?: string | string[];
-  NotAction?: string | string[];
-  Resource: string | string[];
-  Condition?: Record<string, Record<string, string | string[]>>;
-}
-
 const { Statement: statements } = JSON.parse(
   template.replace(/\$\{(\w+)\}/g, (_, name: string) => VALUES[name]!),
 ) as { Statement: Statement[] };
-
-const list = (value: string | string[] | undefined) => (value === undefined ? [] : [value].flat());
-
-const matches = (pattern: string, value: string) =>
-  new RegExp(
-    `^${pattern
-      .replace(/[.+^${}()|[\]\\]/g, '\\$&')
-      .replace(/\*/g, '.*')
-      .replace(/\?/g, '.')}$`,
-  ).test(value);
-
-interface Request {
-  action: string;
-  resource: string;
-  context?: Record<string, string>;
-}
-
-const applies = (statement: Statement, { action, resource, context = {} }: Request) => {
-  const actionMatches = statement.NotAction
-    ? !list(statement.NotAction).some((pattern) => matches(pattern, action))
-    : list(statement.Action).some((pattern) => matches(pattern, action));
-  const conditionsMatch = Object.entries(statement.Condition ?? {}).every(([operator, keys]) => {
-    if (!['StringEquals', 'StringLike'].includes(operator)) throw new Error(operator);
-    return Object.entries(keys).every(([key, expected]) => {
-      const actual = context[key];
-      return (
-        actual !== undefined &&
-        list(expected).some((value) =>
-          operator === 'StringLike' ? matches(value, actual) : value === actual,
-        )
-      );
-    });
-  });
-  return (
-    actionMatches &&
-    conditionsMatch &&
-    list(statement.Resource).some((pattern) => matches(pattern, resource))
-  );
-};
-
-const isAllowed = (policy: Statement[], request: Request) => {
-  const applied = policy.filter((statement) => applies(statement, request));
-  return (
-    applied.some(({ Effect }) => Effect === 'Allow') &&
-    !applied.some(({ Effect }) => Effect === 'Deny')
-  );
-};
 
 const READ_ACTIONS = [
   'logs:FilterLogEvents',
