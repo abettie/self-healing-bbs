@@ -35,8 +35,8 @@
 | T11 | インシデントの記録と集約 | 2 | T10 | 完了 | #21 | #22 |
 | T12 | Slack 通知 | 2 | T11、Q-5 | 完了 | #23 | #24 |
 | T13 | 調査用 tool と読み取り専用の権限 | 2 | T08、T11 | 完了 | #25 | #26 |
-| T14 | 調査エージェント | 2 | T12、T13 | 進行中 | - | - |
-| T15 | 管理画面（インシデント、自動調査の停止） | 2 | T07、T14 | 未着手 | - | - |
+| T14 | 調査エージェント | 2 | T12、T13 | 完了 | #29 | #30 |
+| T15 | 管理画面（インシデント、自動調査の停止） | 2 | T07、T14 | 進行中 | - | - |
 | T16 | 想定障害の自動テスト | 2 | T14 | 未着手 | - | - |
 | T17 | フェーズ 2 の結合テストと疎通確認 | 2 | T09、T15、T16、UW-4〜UW-7 | 未着手 | - | - |
 
@@ -209,8 +209,8 @@
 | UW-3 | UW-2 の後 | Cognito で検証用アカウント（一般ユーザ 2 つ、管理者 1 つ）を発行 | T09 | 完了（2027-01-01） |
 | UW-4 | UW-2 の後 | 外形監視用アカウントの発行と、認証情報の SSM への登録（`docs/runbook/monitoring.md` 1 章。password は自動生成） | T17 | 完了（2027-01-01） |
 | UW-5 | UW-7 の前まで（今でも可能） | Slack workspace の認可、channel への `@Amazon Q` の招待、`infra/terraform.tfvars` の `slack_notification` の設定（`docs/runbook/slack.md` 1〜2 章。この時点では apply しない） | T17 | 完了（2027-01-01） |
-| UW-6 | T14 の後 | Claude Console で専用 API key の発行、spend limit（月 5 USD）と、使用モデルに必要なデータ保持の設定、API key の SSM への登録 | T17 | 未着手 |
-| UW-7 | T16 の後 | フェーズ 2 の `terraform plan` / `apply` → CI workflow の手動実行 → `probe` を手動で 1 回実行して成功を確認 → `monitoring_enabled = true` にして再度 `apply`（`docs/runbook/monitoring.md` 2 章。デプロイ前に有効にしない）。続けて、Slack に通知が届くことと、Slack から更新できないことを確認する（`docs/runbook/slack.md` 3 章）。最後に、管理画面で自動調査を有効にする | T17 | 未着手 |
+| UW-6 | T14 の後 | Claude Console で専用の workspace と API key の発行、spend limit（月 5 USD）、データ保持の確認、API key の SSM への登録（`docs/runbook/investigator.md` 1〜2 章） | T17 | 依頼済み |
+| UW-7 | T16 の後 | フェーズ 2 の `terraform plan` / `apply` → CI workflow の手動実行 → `probe` を手動で 1 回実行して成功を確認 → `monitoring_enabled = true` にして再度 `apply`（`docs/runbook/monitoring.md` 2 章。デプロイ前に有効にしない）。続けて、Slack に通知が届くことと、Slack から更新できないことを確認する（`docs/runbook/slack.md` 3 章）。続けて、調査エージェントの疎通確認を行い（`docs/runbook/investigator.md` 3 章。自動調査は無効のまま）、成功してから管理画面で自動調査を有効にする | T17 | 未着手 |
 | UW-8 | いつでもよい | Lambda の同時実行数の上限を 1,000 に引き上げる申請（Service Quotas、東京リージョン） | なし（承認後に `bbs-api` の上限を設定する） | 申請済み（2026-12-28、承認待ち） |
 | UW-9 | T08 の着手前 | `master` の branch protection の設定（CI の `app` と `infra` の成功を必須にし、管理者は対象外） | なし | 完了（2026-12-28） |
 | UW-10 | UW-2 の翌日以降 | cost allocation tag `Project` の有効化（[手順書](runbook/aws-setup.md) 6 章）。有効にするまで予算の通知は届かない | なし | 未着手 |
@@ -405,3 +405,7 @@
 | 2027-01-01 | T09 | 58 項目のうち、合格 54、不合格 0、未実施 4。フェーズ 1 の完了条件（U-1〜U-7、A-1、A-2）は満たしたため完了とし、ユーザーの操作が必要な P1-703〜P1-706 は T17 に引き継ぐ | T17 |
 | 2027-01-01 | T09 | rollback の後は、CI workflow を手動実行するまで自動デプロイが止まるため、実装タスクの進行中に行わない | T14〜T17 |
 | 2027-01-01 | T09 | 結合テスト仕様書には「フェーズ1」と同じ形のシートを足し、「概要」の集計に行を足す | T17 |
+| 2027-01-01 | T14 | 詳細は `docs/design/detail/investigator.md`。手動の確認も `trigger = MANUAL`、`status = RESOLVED` で一覧に出るため、障害と区別して表示する。手順とコマンドは Slack に載らず、`REPORT` の `actions[].procedure` と `command` にだけ入るので、画面に必ず表示する | T15 |
+| 2027-01-01 | T14 | `suspicious_instructions`、`sanitized`、`limit`、`failureReason`、`skipReason`（`MONTHLY_LIMIT` を追加）も表示する。強制終了した調査には `costUsd` がない | T15 |
+| 2027-01-01 | T14 | 実行 role の権限も自動テストで確認する。`packages/incident-store` の `load` は引数 `now` が必須になった | T16 |
+| 2027-01-01 | T14 | 疎通確認は自動調査が無効のまま行い、成功してから有効にする。実際の token 数、費用、cache の効き、報告の質を確かめ、Console の使用量と突き合わせる（手順書 3.3） | T17 |
