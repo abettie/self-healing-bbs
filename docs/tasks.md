@@ -36,8 +36,8 @@
 | T12 | Slack 通知 | 2 | T11、Q-5 | 完了 | #23 | #24 |
 | T13 | 調査用 tool と読み取り専用の権限 | 2 | T08、T11 | 完了 | #25 | #26 |
 | T14 | 調査エージェント | 2 | T12、T13 | 完了 | #29 | #30 |
-| T15 | 管理画面（インシデント、自動調査の停止） | 2 | T07、T14 | 進行中 | - | - |
-| T16 | 想定障害の自動テスト | 2 | T14 | 未着手 | - | - |
+| T15 | 管理画面（インシデント、自動調査の停止） | 2 | T07、T14 | 完了 | #31 | #32 |
+| T16 | 想定障害の自動テスト | 2 | T14 | 進行中 | - | - |
 | T17 | フェーズ 2 の結合テストと疎通確認 | 2 | T09、T15、T16、UW-4〜UW-7 | 未着手 | - | - |
 
 ## 3. 各タスクの内容
@@ -386,8 +386,8 @@
 | 2026-12-28 | T10 | 検知時間の見込みは通常最大約 3 分で、まれに超える。仮のコードは障害があっても正常に見えるため、デプロイ前に監視を有効にしない | T17 |
 | 2026-12-28 | T11 | 詳細は `docs/design/detail/incident.md`。`apps/incident-handler/src/index.ts` の `notify` を差し替える（`kind` は `OPENED`、`REOPENED`、`RESOLVED`）。`MONITORING_STOPPED` を「回復」と書かない。まれに重複や順序の逆転がある。on-failure destination とアラーム 6 の通知先は未接続 | T12 |
 | 2026-12-28 | T11 | `startInvestigation` を渡し、`lambda:InvokeFunction` の権限を足す。依頼はまれに重複するため、`PENDING` → `RUNNING` を条件付きで書き、不成立なら終了する。`PENDING` や `RUNNING` のまま残ったものを `FAILED` にする処理は未実装 | T14 |
-| 2026-12-28 | T11 | `META` は `UpdateItem` で自分の属性だけを更新し、transaction の競合は自分で再試行する。費用の上限は `SETTINGS`、`USAGE#{年月}`、`skipReason` に足せる | T14 |
-| 2026-12-28 | T11 | 一覧は GSI1（`gsi1pk = INCIDENTS`）の降順。table の読み書きは `packages/incident-store` を使う。`SETTINGS` の書き込みは T15 で作る。有効にしても、作成済みのインシデントは調査されない | T15 |
+| 2026-12-28 | T11 | `META` は `UpdateItem` で自分の属性だけを更新し、transaction の競合は自分で再試行する。費用の上限は `USAGE#{年月}` と `skipReason` を使う（実装済み） | T14 |
+| 2026-12-28 | T11 | 一覧は GSI1（`gsi1pk = INCIDENTS`）の降順。table の読み書きは `packages/incident-store` を使う。有効にしても、作成済みのインシデントは調査されない | T15 |
 | 2026-12-28 | T11 | `incident-handler` をデプロイしてから監視を有効にする。`ALARM_NAMES` は環境変数なので、アラーム名を変えたら apply の後にデプロイの手動実行が必要 | T17 |
 | 2026-12-28 | - | 7 日枠が 95% に達したため、T11 の完了後に割り当てを停止した。リセット（2027-01-01 17:00）後に消費率を確認して再開する。次は、UW-1〜UW-3 と Q-4 が済んでいれば T09、まだなら T12（Q-5 の回答が必要）、Q-5 も未回答なら T13 | T09, T12, T13 |
 | 2027-01-01 | - | 利用枠のリセットを確認し、割り当てを再開した。フェーズ 1 はデプロイ済みで、画面は 200、未認証の API は 401 を返す。T09 は UW-3 と UW-11 の完了を待つ | T09 |
@@ -409,3 +409,6 @@
 | 2027-01-01 | T14 | `suspicious_instructions`、`sanitized`、`limit`、`failureReason`、`skipReason`（`MONTHLY_LIMIT` を追加）も表示する。強制終了した調査には `costUsd` がない | T15 |
 | 2027-01-01 | T14 | 実行 role の権限も自動テストで確認する。`packages/incident-store` の `load` は引数 `now` が必須になった | T16 |
 | 2027-01-01 | T14 | 疎通確認は自動調査が無効のまま行い、成功してから有効にする。実際の token 数、費用、cache の効き、報告の質を確かめ、Console の使用量と突き合わせる（手順書 3.3） | T17 |
+| 2027-01-01 | T15 | 詳細は `docs/design/detail/ops-console.md`。自動調査の設定の item は `SETTINGS` / `INVESTIGATION` に移した（`packages/incident-store/src/keys.ts` の `settingsKey`）。管理画面用の読み書きは `createIncidentAdminStore` | T16 |
+| 2027-01-01 | T15 | 結合テストに、管理者以外の拒否、通知の link からのログイン、手動の確認の表示、切り替えと 2 つの tab での競合（409）、掲示板のドメインの `/api/ops/*` が 404 になること、`ops-api` の IAM の条件を足す | T17 |
+| 2027-01-01 | T15 | apply と CI workflow の手動実行が済むまで、インシデントと自動調査の画面には「管理 API を利用できません」と出る（想定どおり） | T17 |
