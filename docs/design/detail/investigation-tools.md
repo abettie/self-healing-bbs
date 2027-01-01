@@ -39,7 +39,7 @@ flowchart LR
 | `infra/investigation-role.tf` | 読み取り専用 role、tool の対象の一覧 |
 | `infra/investigation-role-policy.json` | role の policy。Terraform と自動テストが同じファイルを読む |
 
-この package は、まだどの Lambda からも使われない。マージしても稼働中の動作は変わらない。
+この package は、[調査エージェント](investigator.md)が使う。
 
 ## 3. tool の一覧
 

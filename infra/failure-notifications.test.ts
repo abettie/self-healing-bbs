@@ -1,61 +1,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, test } from 'vitest';
-
-// EventBridge の pattern のうち、使っている形だけを扱う
-type Matcher = string | { wildcard: string } | { 'anything-but': string } | { exists: false };
-interface Pattern {
-  [key: string]: Matcher[] | Pattern;
-}
-
-interface Notification {
-  version: string;
-  source: string;
-  content: { textType: string; title: string; description: string };
-  metadata: { enableCustomActions: boolean };
-}
-
-interface Rule {
-  description: string;
-  pattern: Pattern;
-  input_paths: Record<string, string>;
-  template: Notification;
-}
+import { matchesPattern, transform } from '../packages/scenario-tests/src/event-rules';
+import type { Notification, Rule } from '../packages/scenario-tests/src/event-rules';
 
 const rules = JSON.parse(
   readFileSync(new URL('./failure-notifications.json', import.meta.url), 'utf8'),
 ) as Record<string, Rule>;
 
-const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-
-const matchesValue = (matcher: Matcher, value: unknown) => {
-  if (typeof matcher === 'string') return value === matcher;
-  if ('exists' in matcher) return value === undefined;
-  if (typeof value !== 'string') return false;
-  if ('anything-but' in matcher) return value !== matcher['anything-but'];
-  return new RegExp(`^${matcher.wildcard.split('*').map(escapeRegExp).join('.*')}$`).test(value);
-};
-
-const matches = (pattern: Pattern, event: unknown): boolean =>
-  Object.entries(pattern).every(([key, expected]) => {
-    const value = (event as Record<string, unknown> | undefined)?.[key];
-    return Array.isArray(expected)
-      ? expected.some((matcher) => matchesValue(matcher, value))
-      : matches(expected, value);
-  });
-
 const matchedRules = (event: object) =>
-  Object.keys(rules).filter((key) => matches(rules[key]!.pattern, event));
-
-const valueAt = (event: object, path: string) =>
-  path
-    .slice('$.'.length)
-    .split('.')
-    .reduce<unknown>((value, key) => (value as Record<string, unknown>)[key], event) as string;
-
-const transform = ({ input_paths, template }: Rule, event: object) =>
-  JSON.stringify(template).replace(/<([^<>]+)>/g, (_, name: string) =>
-    JSON.stringify(valueAt(event, input_paths[name]!)).slice(1, -1),
-  );
+  Object.keys(rules).filter((key) => matchesPattern(rules[key]!.pattern, event));
 
 const ACCOUNT = '123456789012';
 const REGION = 'ap-northeast-1';

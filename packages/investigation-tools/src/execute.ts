@@ -151,6 +151,26 @@ const recordInput = (input: unknown): string => {
   }
 };
 
+const toRecord = (
+  call: ToolCall,
+  result: Pick<ToolCallRecord, 'output' | 'isError' | 'durationMs'> & { startedAt: number },
+): ToolCallRecord => ({
+  toolUseId: call.id,
+  tool: clip(sanitize(call.name) as string, 128),
+  input: recordInput(call.input),
+  ...result,
+  startedAt: new Date(result.startedAt).toISOString(),
+});
+
+/** 実行しなかった呼び出しの記録。message には固定の文を入れる。 */
+export const skippedRecord = (call: ToolCall, message: string, now: Date): ToolCallRecord =>
+  toRecord(call, {
+    output: renderError(new ToolError('not_executed', message)),
+    isError: true,
+    startedAt: now.getTime(),
+    durationMs: 0,
+  });
+
 export const createInvestigationTools = ({
   targets,
   clients,
@@ -223,15 +243,7 @@ export const createInvestigationTools = ({
       output = renderError(error);
       isError = true;
     }
-    return {
-      toolUseId: call.id,
-      tool: clip(sanitize(call.name) as string, 128),
-      input: recordInput(call.input),
-      output,
-      isError,
-      startedAt: new Date(startedAt).toISOString(),
-      durationMs: now() - startedAt,
-    };
+    return toRecord(call, { output, isError, startedAt, durationMs: now() - startedAt });
   };
 
   const execute = async (

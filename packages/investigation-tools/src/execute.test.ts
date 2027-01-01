@@ -1,7 +1,7 @@
 import { STSClient } from '@aws-sdk/client-sts';
 import { afterEach, describe, expect, type Mock, test, vi } from 'vitest';
 import { createToolClients } from './clients';
-import { createInvestigationTools, toToolResult } from './execute';
+import { createInvestigationTools, skippedRecord, toToolResult } from './execute';
 import { parseTargets } from './targets';
 import {
   ACCOUNT,
@@ -10,6 +10,7 @@ import {
   NOW,
   RANGE,
   SEARCH,
+  SECRETS,
   awsError,
   fakeClients,
   setup,
@@ -38,6 +39,26 @@ test('記録を tool_result に変換できる', async () => {
     tool_use_id: 'toolu_1',
     content: record.output,
     is_error: false,
+  });
+});
+
+test('実行しなかった呼び出しの記録も、秘密情報を除く', () => {
+  const call = {
+    id: 'toolu_1',
+    name: 'get_alarms',
+    input: { password: 'SECRET-password', note: `${SECRETS.email} ${SECRETS.account}` },
+  };
+
+  const record = skippedRecord(call, '実行していません', new Date(NOW));
+
+  expect(record).toEqual({
+    toolUseId: 'toolu_1',
+    tool: 'get_alarms',
+    input: '{"password":"[REDACTED]","note":"[REDACTED] [ACCOUNT]"}',
+    output: '{"ok":false,"error":{"code":"not_executed","message":"実行していません"}}',
+    isError: true,
+    startedAt: new Date(NOW).toISOString(),
+    durationMs: 0,
   });
 });
 

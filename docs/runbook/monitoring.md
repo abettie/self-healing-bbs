@@ -1,15 +1,17 @@
 # 監視の開始と運用の手順
 
-外形監視とアラームを動かし始めるときと、止めるときの手順である。仕組みは[詳細設計書](../design/detail/monitoring.md)を参照。
+外形監視とアラームを動かし始めるときと、止めるときの手順である。**フェーズ 2 を始めるときは、1 章の後、[フェーズ 2 の開始手順](phase2-start.md)を使う**。2 章は、監視を止めた後に再開するときに使う。
+
+仕組みは[詳細設計書](../design/detail/monitoring.md)を参照。
 
 | やりたいこと | 章 |
 |---|---|
 | 外形監視用アカウントを登録する（[タスク一覧](../tasks.md)の UW-4） | 1 |
-| 監視を有効にする（UW-7 の最後） | 2 |
+| 監視を再開する | 2 |
 | アラームの原因を調べる | 3 |
 | 監視を止める | 4 |
 
-監視は、**2 章を行うまで動かない**。それまでに `terraform apply` をしても問題はない。
+監視は、変数 `monitoring_enabled` を有効にするまで動かない。それまでに `terraform apply` をしても問題はない。
 
 コマンドはすべて、repository の直下で実行する。出力にはアカウント ID などが含まれることがあるため、Issue や PR に貼らない。
 
@@ -89,7 +91,7 @@ cat "$RESULT"; echo; rm "$RESULT"
 
 ### 2.3 有効にする
 
-`infra/terraform.tfvars` に次の 1 行を足す。
+`infra/terraform.tfvars` を次のようにする（行がなければ足す）。
 
 ```hcl
 monitoring_enabled = true
@@ -129,7 +131,7 @@ aws cloudwatch describe-alarms --region ap-northeast-1 --alarm-name-prefix shbbs
   --query 'MetricAlarms[].[AlarmName,StateValue]' --output text
 ```
 
-6 個とも `OK` なら完了である。`shbbs-probe-failure` だけが `ALARM` の場合は、さらに 5 分待っても戻らなければ 3 章で調べる。
+7 個とも `OK` なら完了である。`shbbs-probe-failure` だけが `ALARM` の場合は、さらに 5 分待っても戻らなければ 3 章で調べる。
 
 ## 3. アラームの原因を調べる
 
@@ -141,6 +143,7 @@ aws cloudwatch describe-alarms --region ap-northeast-1 --alarm-name-prefix shbbs
 | `shbbs-dynamodb-errors` | 投稿 table の操作に失敗した |
 | `shbbs-probe-failure` | 外形監視が失敗した、または動いていない |
 | `shbbs-incident-handler-errors` | 障害の記録の処理が失敗した。掲示板の障害ではない。`/aws/lambda/shbbs-incident-handler` の log を見る |
+| `shbbs-investigator-errors` | AI の調査が失敗した。掲示板の障害ではない。[調査エージェントの手順書](investigator.md) 4 章を見る |
 
 外形監視がどの段階で失敗したかは、次のコマンドで分かる（直近 30 分）。
 
@@ -162,4 +165,4 @@ aws logs tail /aws/lambda/shbbs-probe --region ap-northeast-1 --since 30m --form
 
 ## 4. 監視を止める
 
-`infra/terraform.tfvars` の `monitoring_enabled` を `false` にし、`plan` と `apply` を行う。上の表の `shbbs-incident-handler-errors` 以外のアラーム 5 個が削除され、外形監視の定期実行が止まる。未解決のインシデントがあれば、5 分ほどで「監視の停止」として完了になる。再開するときは 2.2 から行う。
+`infra/terraform.tfvars` の `monitoring_enabled` を `false` にし、`plan` と `apply` を行う。上の表のうち、`shbbs-incident-handler-errors` と `shbbs-investigator-errors` を除くアラーム 5 個が削除され、外形監視の定期実行が止まる。未解決のインシデントがあれば、5 分ほどで「監視の停止」として完了になる。再開するときは 2.2 から行う。

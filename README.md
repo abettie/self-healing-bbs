@@ -87,7 +87,9 @@ TypeScript は、typescript-eslint が 7 系に未対応のため、6.0 系を�
 | 基本設計書 | [docs/design/basic-design.md](docs/design/basic-design.md) | 作成済み |
 | 詳細設計書 | [docs/design/detail/](docs/design/detail/) | 機能ごとに追加中 |
 | AWS 環境の構築手順 | [docs/runbook/aws-setup.md](docs/runbook/aws-setup.md) | 作成済み |
+| フェーズ 2 の開始手順 | [docs/runbook/phase2-start.md](docs/runbook/phase2-start.md) | 作成済み |
 | デプロイの運用手順 | [docs/runbook/deploy.md](docs/runbook/deploy.md) | 作成済み |
 | 監視の開始と運用の手順 | [docs/runbook/monitoring.md](docs/runbook/monitoring.md) | 作成済み |
+| Slack 通知の設定手順 | [docs/runbook/slack.md](docs/runbook/slack.md) | 作成済み |
 | 調査エージェントの準備と運用の手順 | [docs/runbook/investigator.md](docs/runbook/investigator.md) | 作成済み |
-| 結合テスト仕様書（Excel） | `docs/test/integration-test-spec.xlsx` | 未作成 |
+| 結合テスト仕様書（Excel） | [docs/test/integration-test-spec.xlsx](docs/test/integration-test-spec.xlsx) | フェーズ 1 を作成済み |
