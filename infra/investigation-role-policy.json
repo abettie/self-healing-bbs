@@ -1,0 +1,154 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "Logs",
+      "Effect": "Allow",
+      "Action": ["logs:FilterLogEvents"],
+      "Resource": [
+        "arn:aws:logs:${region}:${account_id}:log-group:${bbs_api_log_group}",
+        "arn:aws:logs:${region}:${account_id}:log-group:${bbs_api_log_group}:*",
+        "arn:aws:logs:${region}:${account_id}:log-group:${bbs_api_access_log_group}",
+        "arn:aws:logs:${region}:${account_id}:log-group:${bbs_api_access_log_group}:*",
+        "arn:aws:logs:${region}:${account_id}:log-group:${probe_log_group}",
+        "arn:aws:logs:${region}:${account_id}:log-group:${probe_log_group}:*"
+      ]
+    },
+    {
+      "Sid": "Alarms",
+      "Effect": "Allow",
+      "Action": ["cloudwatch:DescribeAlarms"],
+      "Resource": "arn:aws:cloudwatch:${region}:${account_id}:alarm:*"
+    },
+    {
+      "Sid": "UnscopedReads",
+      "Effect": "Allow",
+      "Action": [
+        "cloudwatch:GetMetricStatistics",
+        "cloudtrail:LookupEvents",
+        "lambda:GetAccountSettings"
+      ],
+      "Resource": "*",
+      "Condition": {
+        "StringEquals": {
+          "aws:RequestedRegion": ["${region}", "us-east-1"]
+        }
+      }
+    },
+    {
+      "Sid": "Functions",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetFunctionConfiguration",
+        "lambda:GetAlias",
+        "lambda:GetFunctionConcurrency",
+        "lambda:GetPolicy"
+      ],
+      "Resource": [
+        "arn:aws:lambda:${region}:${account_id}:function:${bbs_api_function_name}",
+        "arn:aws:lambda:${region}:${account_id}:function:${bbs_api_function_name}:live",
+        "arn:aws:lambda:${region}:${account_id}:function:${probe_function_name}",
+        "arn:aws:lambda:${region}:${account_id}:function:${probe_function_name}:live"
+      ]
+    },
+    {
+      "Sid": "AppConfig",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParametersByPath", "ssm:GetParameterHistory"],
+      "Resource": [
+        "arn:aws:ssm:${region}:${account_id}:parameter${config_path}",
+        "arn:aws:ssm:${region}:${account_id}:parameter${config_path}/*"
+      ]
+    },
+    {
+      "Sid": "DeployHistory",
+      "Effect": "Allow",
+      "Action": ["ssm:GetParameterHistory"],
+      "Resource": [
+        "arn:aws:ssm:${region}:${account_id}:parameter${history_path}/bbs-api",
+        "arn:aws:ssm:${region}:${account_id}:parameter${history_path}/probe"
+      ]
+    },
+    {
+      "Sid": "BbsApiRole",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetRole",
+        "iam:ListRolePolicies",
+        "iam:GetRolePolicy",
+        "iam:ListAttachedRolePolicies"
+      ],
+      "Resource": "arn:aws:iam::${account_id}:role/${bbs_api_role_name}"
+    },
+    {
+      "Sid": "HttpApi",
+      "Effect": "Allow",
+      "Action": ["apigateway:GET"],
+      "Resource": [
+        "arn:aws:apigateway:${region}::/apis/${api_id}",
+        "arn:aws:apigateway:${region}::/apis/${api_id}/routes",
+        "arn:aws:apigateway:${region}::/apis/${api_id}/integrations",
+        "arn:aws:apigateway:${region}::/apis/${api_id}/authorizers",
+        "arn:aws:apigateway:${region}::/apis/${api_id}/stages"
+      ]
+    },
+    {
+      "Sid": "Distribution",
+      "Effect": "Allow",
+      "Action": ["cloudfront:GetDistributionConfig"],
+      "Resource": "${distribution_arn}"
+    },
+    {
+      "Sid": "SourceList",
+      "Effect": "Allow",
+      "Action": ["s3:ListBucket"],
+      "Resource": "${artifact_bucket_arn}",
+      "Condition": {
+        "StringLike": {
+          "s3:prefix": "source/*"
+        }
+      }
+    },
+    {
+      "Sid": "SourceRead",
+      "Effect": "Allow",
+      "Action": ["s3:GetObject"],
+      "Resource": "${artifact_bucket_arn}/source/*"
+    },
+    {
+      "Sid": "DenyEverythingElse",
+      "Effect": "Deny",
+      "NotAction": [
+        "logs:FilterLogEvents",
+        "cloudwatch:DescribeAlarms",
+        "cloudwatch:GetMetricStatistics",
+        "cloudtrail:LookupEvents",
+        "lambda:GetAccountSettings",
+        "lambda:GetFunctionConfiguration",
+        "lambda:GetAlias",
+        "lambda:GetFunctionConcurrency",
+        "lambda:GetPolicy",
+        "ssm:GetParametersByPath",
+        "ssm:GetParameterHistory",
+        "iam:GetRole",
+        "iam:ListRolePolicies",
+        "iam:GetRolePolicy",
+        "iam:ListAttachedRolePolicies",
+        "apigateway:GET",
+        "cloudfront:GetDistributionConfig",
+        "s3:ListBucket",
+        "s3:GetObject"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "DenySecrets",
+      "Effect": "Deny",
+      "Action": ["ssm:*"],
+      "Resource": [
+        "arn:aws:ssm:${region}:${account_id}:parameter${ssm_prefix}/secret",
+        "arn:aws:ssm:${region}:${account_id}:parameter${ssm_prefix}/secret/*"
+      ]
+    }
+  ]
+}
