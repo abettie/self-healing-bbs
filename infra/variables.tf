@@ -29,3 +29,20 @@ variable "monitoring_enabled" {
   default     = false
   nullable    = false
 }
+
+variable "slack_notification" {
+  description = "通知先の Slack の workspace ID と channel ID。null なら Slack に接続しない"
+  type = object({
+    workspace_id = string
+    channel_id   = string
+  })
+  default = null
+
+  validation {
+    condition = var.slack_notification == null ? true : (
+      can(regex("^T[A-Z0-9]+$", var.slack_notification.workspace_id)) &&
+      can(regex("^[CG][A-Z0-9]+$", var.slack_notification.channel_id))
+    )
+    error_message = "slack_notification の workspace_id は T、channel_id は C か G で始まる ID を指定してください。"
+  }
+}

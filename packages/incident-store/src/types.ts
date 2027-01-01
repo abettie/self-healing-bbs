@@ -23,6 +23,7 @@ export interface Task {
   taskId: string;
   kind: TaskKind;
   incident: Incident;
+  createdAt: string;
 }
 
 export interface Latest {

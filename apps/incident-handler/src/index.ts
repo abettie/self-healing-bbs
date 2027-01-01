@@ -1,11 +1,13 @@
 import { CloudWatchClient } from '@aws-sdk/client-cloudwatch';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { SNSClient } from '@aws-sdk/client-sns';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { createIncidentStore } from '@self-healing-bbs/incident-store';
 import { awsClientConfig, createLogger, logDynamoDbErrors } from '@self-healing-bbs/shared';
 import { z } from 'zod';
 import { describeAlarms } from './alarms';
 import { createHandler } from './handler';
+import { createNotify } from './notify';
 
 const logger = createLogger('incident-handler');
 const client = new DynamoDBClient(awsClientConfig);
@@ -25,12 +27,10 @@ export const handler = createHandler({
   describeAlarms: () => describeAlarms(cloudWatch, alarmNames),
   alarmNames,
   logger,
-  notify: ({ kind, incident }) => {
-    logger.info('Notification is not connected', {
-      event: 'notification_not_connected',
-      kind,
-      incidentId: incident.incidentId,
-    });
-    return Promise.resolve();
-  },
+  notify: createNotify({
+    topicArn: process.env.NOTIFICATION_TOPIC_ARN,
+    adminUrl: process.env.ADMIN_URL,
+    client: new SNSClient(awsClientConfig),
+    logger,
+  }),
 });

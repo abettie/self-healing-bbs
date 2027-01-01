@@ -208,7 +208,7 @@ describe('調査しない場合', () => {
   test('起動先がないのに残っている依頼は、失敗にする', async () => {
     const { handler, tasks } = setup({ connected: false });
     const incident = { incidentId: 'x', status: 'OPEN' as const, openedAt: '', alarmNames: [] };
-    tasks.set('1', { taskId: '1', kind: 'INVESTIGATE', incident });
+    tasks.set('1', { taskId: '1', kind: 'INVESTIGATE', incident, createdAt: '' });
 
     await expect(handler(stateChange('a', 'OK'))).rejects.toThrow('1 tasks failed');
     expect(tasks.size).toBe(1);

@@ -1,0 +1,103 @@
+{
+  "incident_handler_errors": {
+    "description": "incident-handler の実行の失敗を通知する",
+    "pattern": {
+      "source": ["aws.cloudwatch"],
+      "detail-type": ["CloudWatch Alarm State Change"],
+      "detail": {
+        "alarmName": ["shbbs-incident-handler-errors"],
+        "state": { "value": ["ALARM"] }
+      }
+    },
+    "input_paths": { "time": "$.time" },
+    "template": {
+      "version": "1.0",
+      "source": "custom",
+      "content": {
+        "textType": "client-markdown",
+        "title": ":warning: 障害の記録と通知の処理が失敗しました",
+        "description": "掲示板ではなく、調査基盤の失敗です。自動でやり直しますが、障害の検知や回復の通知が遅れるか、届かないことがあります。\n*時刻*: <time>（UTC）\n*確認すること*: 掲示板が使えるか、shbbs-incident-handler の log"
+      },
+      "metadata": { "enableCustomActions": false }
+    }
+  },
+  "investigator_errors": {
+    "description": "investigator の実行の失敗を通知する",
+    "pattern": {
+      "source": ["aws.cloudwatch"],
+      "detail-type": ["CloudWatch Alarm State Change"],
+      "detail": {
+        "alarmName": ["shbbs-investigator-errors"],
+        "state": { "value": ["ALARM"] }
+      }
+    },
+    "input_paths": { "time": "$.time" },
+    "template": {
+      "version": "1.0",
+      "source": "custom",
+      "content": {
+        "textType": "client-markdown",
+        "title": ":warning: AI の調査が失敗しました",
+        "description": "調査結果は届きません。管理画面のインシデントを確認し、人が調査してください。\n*時刻*: <time>（UTC）\n*確認すること*: shbbs-investigator の log"
+      },
+      "metadata": { "enableCustomActions": false }
+    }
+  },
+  "incident_handler_not_run": {
+    "description": "incident-handler を起動できなかったことを通知する",
+    "pattern": {
+      "source": ["lambda"],
+      "detail-type": ["Lambda Function Invocation Result - Failure"],
+      "detail": {
+        "requestContext": {
+          "functionArn": [{ "wildcard": "arn:aws:lambda:*:function:shbbs-incident-handler:*" }],
+          "condition": [{ "anything-but": "RetriesExhausted" }]
+        },
+        "requestPayload": { "action": [{ "exists": false }] }
+      }
+    },
+    "input_paths": {
+      "alarm": "$.detail.requestPayload.detail.alarmName",
+      "state": "$.detail.requestPayload.detail.state.value",
+      "condition": "$.detail.requestContext.condition",
+      "time": "$.time"
+    },
+    "template": {
+      "version": "1.0",
+      "source": "custom",
+      "content": {
+        "textType": "client-markdown",
+        "title": ":warning: 障害の記録と通知の処理を起動できませんでした",
+        "description": "アラームの変化を受け取りましたが、処理を起動できませんでした。障害の検知や回復の通知が遅れるか、届かないことがあります。\n*アラーム*: <alarm>（<state>）\n*時刻*: <time>（UTC）\n*理由*: <condition>\n*確認すること*: 掲示板が使えるか、Lambda の同時実行数"
+      },
+      "metadata": { "enableCustomActions": false }
+    }
+  },
+  "investigator_not_run": {
+    "description": "investigator を起動できなかったことを通知する",
+    "pattern": {
+      "source": ["lambda"],
+      "detail-type": ["Lambda Function Invocation Result - Failure"],
+      "detail": {
+        "requestContext": {
+          "functionArn": [{ "wildcard": "arn:aws:lambda:*:function:shbbs-investigator:*" }],
+          "condition": [{ "anything-but": "RetriesExhausted" }]
+        }
+      }
+    },
+    "input_paths": {
+      "condition": "$.detail.requestContext.condition",
+      "time": "$.time"
+    },
+    "template": {
+      "version": "1.0",
+      "source": "custom",
+      "content": {
+        "textType": "client-markdown",
+        "title": ":warning: AI の調査を起動できませんでした",
+        "description": "調査結果は届きません。管理画面のインシデントを確認し、人が調査してください。\n*時刻*: <time>（UTC）\n*理由*: <condition>\n*確認すること*: Lambda の同時実行数"
+      },
+      "metadata": { "enableCustomActions": false }
+    }
+  }
+}

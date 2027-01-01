@@ -9,6 +9,7 @@ AWS 環境を最初に作るときの手順である。上から順に実行す�
 | アプリのデプロイ（UW-2） | 7 | apply の後、続けて |
 | アカウントの発行（UW-3） | 8 | デプロイの後、続けて |
 | 予算の通知の有効化（UW-10） | 6 | apply の翌日以降（6 章だけは後回しにする） |
+| Slack 通知の設定（UW-5） | [別の手順書](slack.md) | フェーズ 2 |
 | 監視の準備と開始（UW-4、UW-7） | [別の手順書](monitoring.md) | フェーズ 2 |
 
 初日は 1〜5 章、7 章、8 章の順に進める。費用は、フェーズ 2 まで含めて月 1 USD 未満の見込みで（[基本設計書](../design/basic-design.md) 11 章）、apply した時から発生し始める。2 章の bucket の費用はごくわずかである。
@@ -92,7 +93,7 @@ cp infra/terraform.tfvars.example infra/terraform.tfvars
 |---|---|
 | `budget_notification_email` | 予算の通知を受け取るメールアドレス |
 
-`monitoring_enabled` は書かない。監視は、準備ができてから[別の手順書](monitoring.md)で有効にする。
+`monitoring_enabled` と `slack_notification` は書かない。監視と通知は、準備ができてから[監視](monitoring.md)と [Slack](slack.md) の手順書で設定する。
 
 2 つのファイルが git の管理外であることを確認する。2 行とも表示されれば正しい。
 
@@ -308,7 +309,7 @@ unset NEW_PASSWORD
 
 先に、GitHub の variable `DEPLOY_ENABLED` と secret `DEPLOY_ROLE_ARN` を削除する。残っていると、次のマージでデプロイが失敗する。
 
-`terraform destroy` で、本プロジェクトのリソースを、**秘密情報と投稿データを含めてすべて**削除する。元には戻せない。既存の hosted zone は残る。GitHub の OIDC provider も削除されるため、同じアカウントのほかの用途で使い始めていないか確かめる。CloudFront の削除に時間がかかる。
+`terraform destroy` で、本プロジェクトのリソースを、**秘密情報と投稿データを含めてすべて**削除する。元には戻せない。既存の hosted zone は残る。GitHub の OIDC provider も削除されるため、同じアカウントのほかの用途で使い始めていないか確かめる。CloudFront の削除に時間がかかる。Slack の workspace の認可だけは残るので、[Slack の手順書](slack.md) 4 章で取り消す。
 
 ```bash
 terraform -chdir=infra init -backend-config=backend.hcl

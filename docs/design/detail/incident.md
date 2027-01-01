@@ -7,7 +7,7 @@
 | 対応する要求 | H-3、H-10、S-4、S-8、A-4、N-2、N-11 |
 | 前提 | [基本設計書](../basic-design.md) 5.2、6 章、[監視](monitoring.md) |
 
-Slack への通知（T12）、AI による調査（T14）、画面（T15）は含まない。それらをつなぐ境界だけを用意する（[7 章](#7-通知と調査への引き渡し)）。
+Slack への通知は[別の詳細設計書](notification.md)で扱う。AI による調査（T14）と画面（T15）は含まない。それらをつなぐ境界だけを用意する（[7 章](#7-通知と調査への引き渡し)）。
 
 ## 1. 要点
 
@@ -27,7 +27,7 @@ flowchart LR
     EB -->|"alias live"| IH["incident-handler Lambda"]
     IH -->|DescribeAlarms| CW
     IH <--> DB[("インシデント table")]
-    IH -.->|T12 で接続| SL["Slack 通知"]
+    IH --> SL["Slack 通知"]
     IH -.->|T14 で接続| IV["investigator Lambda"]
     IH -.->|Errors| A6["アラーム 6<br/>受信処理の失敗"]
 ```
@@ -167,12 +167,12 @@ table は `shbbs-incidents`（on-demand）。全体の ER 図は[基本設計書
 
 ## 7. 通知と調査への引き渡し
 
-| `kind` | 作るとき | 引き渡し先 | このタスクでの動作 |
-|---|---|---|---|
-| `OPENED` | インシデントの作成 | 通知（T12） | log に出すだけ |
-| `REOPENED` | 再発による再開 | 通知（T12） | 同上 |
-| `RESOLVED` | 完了（`resolution` で回復か監視の停止かを区別） | 通知（T12） | 同上 |
-| `INVESTIGATE` | 自動調査が有効なときの作成 | 調査（T14） | 作られない |
+| `kind` | 作るとき | 引き渡し先 |
+|---|---|---|
+| `OPENED` | インシデントの作成 | [通知](notification.md) |
+| `REOPENED` | 再発による再開 | 同上 |
+| `RESOLVED` | 完了（`resolution` で回復か監視の停止かを区別） | 同上 |
+| `INVESTIGATE` | 自動調査が有効なときの作成 | 調査（T14。それまでは作られない） |
 
 - 引き渡し先は `apps/incident-handler/src/index.ts` の `notify` と `startInvestigation` で渡す。`startInvestigation` がない間は、調査を依頼しない。
 - 引き渡しにはインシデントの内容の写しが入るので、通知の文面を作るために読み直さなくてよい。
@@ -187,7 +187,8 @@ table は `shbbs-incidents`（on-demand）。全体の ER 図は[基本設計書
 |---|---|---|
 | `incident_opened`、`incident_reopened`、`incident_resolved` | INFO | `incidentId`、`alarmNames`、`resolution`、`skipReason` |
 | `alarm_ignored` | INFO | `alarmName`、`state` |
-| `notification_not_connected` | INFO | `kind`、`incidentId`（T12 まで） |
+| `notification_sent` | INFO | `kind`、`incidentId` |
+| `notification_not_connected` | INFO | `kind`、`incidentId`（通知先の環境変数がないとき） |
 | `task_failed` | ERROR | `kind`、`incidentId`、`error` |
 | `incident_handler_failed` | ERROR | `error` |
 
@@ -199,7 +200,7 @@ timeout は 30 秒、memory は 256 MB である。
 
 | 主体 | 権限 |
 |---|---|
-| `incident-handler` | 自分の log への書き込み、インシデント table の読み書き（`GetItem`、`Query`、`PutItem`、`UpdateItem`、`DeleteItem`）、`DescribeAlarms` |
+| `incident-handler` | 自分の log への書き込み、インシデント table の読み書き（`GetItem`、`Query`、`PutItem`、`UpdateItem`、`DeleteItem`）、`DescribeAlarms`、通知用の topic への送信、起動の失敗の event bus への記録 |
 | EventBridge、Scheduler | `incident-handler` の alias `live` の起動 |
 
 `DescribeAlarms` は、同じアカウントとリージョンのアラームの読み取りである。
@@ -212,7 +213,7 @@ timeout は 30 秒、memory は 256 MB である。
 
 - `incident_alarms` には入れない。入れると、自分の失敗でインシデントを作ろうとする。
 - `monitoring_enabled` に関係なく作る。照合が常に動くためである。
-- 通知先への接続は T12 で行う。
+- 直近 15 分に 1 回でもエラーがあれば `ALARM` を保つ。通知は EventBridge が行う（[通知](notification.md#5-失敗の通知s-9)）。
 
 ## 10. 適用の順序
 
