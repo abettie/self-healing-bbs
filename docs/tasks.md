@@ -208,7 +208,7 @@
 | UW-2 | T08 の後 | フェーズ 1 の `terraform plan` / `apply`（T03〜T08 の分をまとめて行う）。その後、GitHub に role の ARN（secret）と `DEPLOY_ENABLED`（variable）を登録し、CI workflow を手動で実行する（手順書 4、5、7 章） | T09 | 完了（2027-01-01） |
 | UW-3 | UW-2 の後 | Cognito で検証用アカウント（一般ユーザ 2 つ、管理者 1 つ）を発行 | T09 | 完了（2027-01-01） |
 | UW-4 | UW-2 の後 | 外形監視用アカウントの発行と、認証情報の SSM への登録（`docs/runbook/monitoring.md` 1 章。password は自動生成） | T17 | 完了（2027-01-01） |
-| UW-5 | UW-7 の前まで（今でも可能） | Slack workspace の認可、channel への `@Amazon Q` の招待、`infra/terraform.tfvars` の `slack_notification` の設定（`docs/runbook/slack.md` 1〜2 章。この時点では apply しない） | T17 | 依頼済み |
+| UW-5 | UW-7 の前まで（今でも可能） | Slack workspace の認可、channel への `@Amazon Q` の招待、`infra/terraform.tfvars` の `slack_notification` の設定（`docs/runbook/slack.md` 1〜2 章。この時点では apply しない） | T17 | 完了（2027-01-01） |
 | UW-6 | T14 の後 | Claude Console で専用 API key の発行、spend limit（月 5 USD）と、使用モデルに必要なデータ保持の設定、API key の SSM への登録 | T17 | 未着手 |
 | UW-7 | T16 の後 | フェーズ 2 の `terraform plan` / `apply` → CI workflow の手動実行 → `probe` を手動で 1 回実行して成功を確認 → `monitoring_enabled = true` にして再度 `apply`（`docs/runbook/monitoring.md` 2 章。デプロイ前に有効にしない）。続けて、Slack に通知が届くことと、Slack から更新できないことを確認する（`docs/runbook/slack.md` 3 章）。最後に、管理画面で自動調査を有効にする | T17 | 未着手 |
 | UW-8 | いつでもよい | Lambda の同時実行数の上限を 1,000 に引き上げる申請（Service Quotas、東京リージョン） | なし（承認後に `bbs-api` の上限を設定する） | 申請済み（2026-12-28、承認待ち） |
