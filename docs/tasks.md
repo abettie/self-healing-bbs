@@ -214,7 +214,7 @@
 | UW-8 | いつでもよい | Lambda の同時実行数の上限を 1,000 に引き上げる申請（Service Quotas、東京リージョン） | なし（承認後に `bbs-api` の上限を設定する） | 申請済み（2026-12-28、承認待ち） |
 | UW-9 | T08 の着手前 | `master` の branch protection の設定（CI の `app` と `infra` の成功を必須にし、管理者は対象外） | なし | 完了（2026-12-28） |
 | UW-10 | UW-2 の翌日以降 | cost allocation tag `Project` の有効化（[手順書](runbook/aws-setup.md) 6 章）。有効にするまで予算の通知は届かない | なし | 未着手 |
-| UW-11 | UW-3 の後 | T09 で AI が使う AWS の読み取り専用の認証情報（profile）と、検証用アカウントの認証情報を、この PC に用意する | T09 | 依頼済み（アカウントは準備済み。読み取り専用の profile はユーザーが用意中） |
+| UW-11 | UW-3 の後 | T09 で AI が使う AWS の読み取り専用の認証情報（profile）と、検証用アカウントの認証情報を、この PC に用意する | T09 | 完了（2027-01-01） |
 
 - UW-4〜UW-6 は、UW-2 の後、UW-7 の前に行う（秘密情報の入れ物を UW-2 の apply で作るため）。
 - 不具合の修正で Terraform を変えたときは、`plan` / `apply` を都度依頼し、この表に行を足す。
@@ -390,8 +390,8 @@
 | 2026-12-28 | - | 7 日枠が 95% に達したため、T11 の完了後に割り当てを停止した。リセット（2027-01-01 17:00）後に消費率を確認して再開する。次は、UW-1〜UW-3 と Q-4 が済んでいれば T09、まだなら T12（Q-5 の回答が必要）、Q-5 も未回答なら T13 | T09, T12, T13 |
 | 2027-01-01 | - | 利用枠のリセットを確認し、割り当てを再開した。フェーズ 1 はデプロイ済みで、画面は 200、未認証の API は 401 を返す。T09 は UW-3 と UW-11 の完了を待つ | T09 |
 | 2027-01-01 | UW-2 | `DEPLOY_ENABLED` は設定済み。マージするとすぐにデプロイされるため、新しいコードは、次の apply の前（環境変数や権限が無い状態）でも壊れない作りにする | T12 以降の全タスク |
-| 2027-01-01 | UW-3、UW-11 | 検証用アカウント 3 つは初回のログインまで完了している（AI は初回のパスワード変更を再現できない）。認証情報は `~/.config/shbbs-test/accounts.json`。AWS は、ユーザーが用意する読み取り専用の profile だけを使う（`sandbox01` は管理者権限のため使わない） | T09, T17 |
-| 2027-01-01 | - | T09 は、読み取り専用の profile が用意され、進行中のタスクが完了したら割り当てる。それまでは後続のタスクを先に進める | T09 |
+| 2027-01-01 | UW-3、UW-11 | 検証用アカウント 3 つは初回のログインまで完了している（AI は初回のパスワード変更を再現できない）。認証情報は `~/.config/shbbs-test/accounts.json`。AWS の profile は読み取り専用の `sandbox01-ro` だけを使い（管理者権限の `sandbox01` は使わない）、秘密情報の parameter は読まない | T09, T17 |
+| 2027-01-01 | - | T09 の前提が揃った。T13 の完了後に割り当てる | T09 |
 | 2027-01-01 | T12 | 詳細は `docs/design/detail/notification.md`。調査結果の通知は `createNotifier()` の `notifyReport({ incidentId, outcome, report })`（`outcome` は `COMPLETED` か `PARTIAL`、`report` は `summary`、`impact`、`cause`、`actions` の文字列）。調査の失敗は、`FAILED` を記録した後に例外を投げ、自分では通知しない | T14 |
 | 2027-01-01 | T12 | 関数名は `shbbs-investigator`、アラーム 7 は `shbbs-investigator-errors`（通知の rule は作成済み）。on-failure destination は default の event bus。role に `events:PutEvents` と `sns:Publish`、環境変数に `NOTIFICATION_TOPIC_ARN` と `ADMIN_URL` が必要。費用の上限で調査しなかった場合の通知は T14 で決める | T14 |
 | 2027-01-01 | T12 | 通知の link 先は管理画面の `/incidents/{incidentId}`。この経路で画面を作る | T15 |
