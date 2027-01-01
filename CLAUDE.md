@@ -72,6 +72,7 @@ jq -r '.updated_at, (.rate_limits // {} | to_entries[]? | "\(.key) \(.value.used
 - タスクは直列で進める。作業は worktree で行い、司令塔が使う直下の作業 directory と分ける。
 - マージコミットは作らない。`master` への追従は rebase、PR のマージは squash merge（`gh pr merge --squash --delete-branch`）で行い、1 Issue を 1 コミットにする。
 - `docs/tasks.md` と `docs/work-log.md` は Issue と PR を作らず、司令塔が `master` に直接コミットする。
+  - 必須の CI を通すため、先に `records/` で始まる branch（例: `records/t18-done`）に push する。CI の `app` と `infra` の成功後に、同じ commit を `master` へ push し、記録用の branch を消す。
 
 ## ドキュメント
 
