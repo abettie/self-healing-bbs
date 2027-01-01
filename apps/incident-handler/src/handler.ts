@@ -37,7 +37,7 @@ export const createHandler = ({
   sleep?: (ms: number) => Promise<void>;
 }) => {
   const attempt = async (event: AlarmEvent | undefined) => {
-    const { latest, investigationEnabled } = await store.load();
+    const { latest, investigationEnabled, monthlyLimitReached } = await store.load(now());
     // この後に起きた変化を、完了の時刻より前にしない
     const asOf = now();
     const { change, history } = decide({
@@ -48,16 +48,18 @@ export const createHandler = ({
       asOf,
       skipReason: !investigationEnabled
         ? 'DISABLED'
-        : startInvestigation
-          ? undefined
-          : 'NOT_CONNECTED',
+        : !startInvestigation
+          ? 'NOT_CONNECTED'
+          : monthlyLimitReached
+            ? 'MONTHLY_LIMIT'
+            : undefined,
       newId: uuidv7,
     });
     if (change) {
       await store.commit(change, latest?.version, now());
       const { incidentId, alarmNames, resolution, skipReason } = change.incident;
       for (const kind of change.tasks) {
-        if (kind === 'INVESTIGATE') continue;
+        if (kind !== 'OPENED' && kind !== 'REOPENED' && kind !== 'RESOLVED') continue;
         const [name, message] = CHANGE_LOGS[kind];
         logger.info(message, { event: name, incidentId, alarmNames, resolution, skipReason });
       }
@@ -81,6 +83,26 @@ export const createHandler = ({
     if (task.kind !== 'INVESTIGATE') return notify({ ...task, kind: task.kind });
     if (!startInvestigation) throw new SafeError('investigation is not connected');
     return startInvestigation(task);
+  };
+
+  // 失敗しても、引き渡しは続ける。失敗した数を返す
+  const failAbandoned = async () => {
+    try {
+      for (const { incidentId, previous } of await store.failAbandoned(now())) {
+        logger.error('Investigation abandoned', {
+          event: 'investigation_abandoned',
+          incidentId,
+          previous,
+        });
+      }
+      return 0;
+    } catch (error) {
+      logger.error('Abandoned investigations could not be checked', {
+        event: 'investigation_abandon_failed',
+        error,
+      });
+      return 1;
+    }
   };
 
   // 1 つが失敗しても残りは続ける。失敗した数を返す
@@ -115,7 +137,9 @@ export const createHandler = ({
       } else {
         await record(parsed.type === 'alarm' ? parsed.event : undefined);
       }
-      failed = await deliver();
+      // ここで作る通知の依頼を、同じ実行で引き渡す
+      failed = await failAbandoned();
+      failed += await deliver();
     } catch (error) {
       logger.error('Incident handler failed', { event: 'incident_handler_failed', error });
       // runtime は例外の message を出すので、ARN などを含みうるものは包み直す

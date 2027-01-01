@@ -78,6 +78,11 @@ output "incident_handler_function_name" {
   value       = module.incident_handler.function_name
 }
 
+output "investigator_function_name" {
+  description = "investigator の関数名"
+  value       = module.investigator.function_name
+}
+
 output "notification_topic_arn" {
   description = "通知を送る SNS topic の ARN"
   value       = aws_sns_topic.notifications.arn

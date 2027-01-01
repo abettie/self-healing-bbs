@@ -8,7 +8,7 @@
 | 前提 | [基本設計書](../basic-design.md) 6 章、[インシデントの記録と集約](incident.md) |
 | 手順書 | [Slack 通知の設定手順](../../runbook/slack.md)（UW-5） |
 
-調査結果を作る処理（T14）と、管理画面のインシデントの画面（T15）は含まない。
+調査結果を作る処理（[調査エージェント](investigator.md)）と、管理画面のインシデントの画面（T15）は含まない。
 
 ## 1. 要点
 
@@ -24,11 +24,11 @@
 ```mermaid
 flowchart LR
     IH["incident-handler"] -->|"検知、再発、回復"| T["SNS topic<br/>shbbs-notifications"]
-    IV["investigator<br/>（T14）"] -->|調査結果| T
+    IV["investigator"] -->|調査結果| T
     IH -.->|起動できない| D["on-failure destination"]
     IV -.->|起動できない| D
     IH -.->|エラー| A["アラーム 6"]
-    IV -.->|エラー| A7["アラーム 7<br/>（T14）"]
+    IV -.->|エラー| A7["アラーム 7"]
     D --> EB["EventBridge rule<br/>文面を整形"]
     A --> EB
     A7 --> EB
@@ -54,7 +54,9 @@ flowchart LR
 | 再発 | 引き渡し `REOPENED` | 同上 |
 | 回復 | 引き渡し `RESOLVED`（`RECOVERED`） | 同上 |
 | 監視の停止 | 引き渡し `RESOLVED`（`MONITORING_STOPPED`） | 同上 |
-| 調査結果 | 調査の終了（`COMPLETED`、`PARTIAL`） | `investigator`（T14） |
+| 調査を行わなかった | 引き渡し `INVESTIGATION_SKIPPED` | `incident-handler` |
+| 調査が始まらなかった | 引き渡し `INVESTIGATION_FAILED` | 同上 |
+| 調査結果、疎通確認の結果 | 調査の終了（`COMPLETED`、`PARTIAL`） | `investigator` |
 | 処理の失敗 | [5 章](#5-失敗の通知s-9) | EventBridge |
 
 ```mermaid
@@ -211,7 +213,7 @@ Amazon Q Developer は、Slack の channel から AWS の操作を受け付け�
 
 channel の参加者は、アラームの状態と metric を Slack から読める。log、table、秘密情報は読めず、更新はできない。
 
-SNS topic への送信は、`incident-handler` の role、EventBridge 用の role、（T14 で）`investigator` の role に限って許可する。
+SNS topic への送信は、`incident-handler` の role、EventBridge 用の role、`investigator` の role に限って許可する。
 
 ## 7. 設定と適用の順序
 
@@ -231,17 +233,17 @@ channel の ID と workspace の ID は、git 管理外の `infra/terraform.tfva
 - Terraform は、workspace の認可（[手順書](../../runbook/slack.md) 1 章）が済んでいないと channel の設定を作れない。
 - Amazon Q Developer の管理用の API は東京にない [7]。Terraform の provider が、対応するリージョン（オレゴン）に自動で切り替える。topic は東京のままでよい。
 
-## 8. T14 との境界
+## 8. 調査エージェントとの境界
 
 | すること | 方法 |
 |---|---|
-| 調査結果を通知する | `createNotifier()` の `notifyReport({ incidentId, outcome, report })` を呼ぶ。`outcome` は `COMPLETED` か `PARTIAL` |
+| 調査結果を通知する | `createNotifier()` の `notifyReport({ incidentId, trigger, outcome, report })` を呼ぶ。`outcome` は `COMPLETED` か `PARTIAL`。`trigger` が `MANUAL` なら題名を「疎通確認の結果」にする |
 | 調査の失敗を通知する | 状態を `FAILED` と記録した後、**例外を投げて関数を失敗させる**。通知はアラーム 7 が行う。自分では送らない |
-| アラーム 7 を作る | 名前を `shbbs-investigator-errors` にする。通知の rule は作成済み |
+| アラーム 7 | 名前は `shbbs-investigator-errors`（`infra/investigator.tf`） |
 | 起動の失敗を通知する | 関数名を `shbbs-investigator` にし、on-failure destination に default の event bus を指定する（`incident-handler` と同じ形。role に `events:PutEvents` が必要） |
 | 送信の権限 | role に topic への `sns:Publish`、環境変数に `NOTIFICATION_TOPIC_ARN` と `ADMIN_URL` を足す |
 
-費用の上限で調査しなかった場合の通知は、T14 で決める。
+月の費用の上限で調査しない場合は、検知の通知の「自動調査」の行でその旨を伝える。検知の後に上限へ達した場合だけ、別の通知を送る。
 
 ## 9. 費用
 

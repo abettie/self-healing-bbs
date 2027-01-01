@@ -6,6 +6,7 @@ locals {
     "bbs-api"          = module.bbs_api
     "probe"            = module.probe
     "incident-handler" = module.incident_handler
+    "investigator"     = module.investigator
   }
 
   deploy_sites = {

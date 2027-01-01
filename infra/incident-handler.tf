@@ -21,6 +21,8 @@ module "incident_handler" {
 
     NOTIFICATION_TOPIC_ARN = aws_sns_topic.notifications.arn
     ADMIN_URL              = module.admin_site.url
+
+    INVESTIGATOR_FUNCTION_ARN = module.investigator.alias_arn
   }
 }
 
@@ -44,6 +46,11 @@ data "aws_iam_policy_document" "incident_handler" {
   statement {
     actions   = ["sns:Publish"]
     resources = [aws_sns_topic.notifications.arn]
+  }
+
+  statement {
+    actions   = ["lambda:InvokeFunction"]
+    resources = [module.investigator.alias_arn]
   }
 
   # 起動できなかったことを、失敗の送信先の event bus に送る

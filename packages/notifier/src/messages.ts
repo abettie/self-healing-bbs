@@ -1,4 +1,9 @@
-import type { Incident, Task, TaskKind } from '@self-healing-bbs/incident-store';
+import type {
+  Incident,
+  InvestigationTrigger,
+  Task,
+  TaskKind,
+} from '@self-healing-bbs/incident-store';
 import { describeAlarmName } from './alarms';
 import { plainText } from './text';
 
@@ -7,6 +12,7 @@ export type NotificationTask = Task & { kind: Exclude<TaskKind, 'INVESTIGATE'> }
 export interface ReportInput {
   incidentId: string;
   outcome: 'COMPLETED' | 'PARTIAL';
+  trigger: InvestigationTrigger;
   report: { summary: string; impact: string; cause: string; actions: string };
 }
 
@@ -54,6 +60,7 @@ const INVESTIGATION = {
   REQUESTED: '依頼しました。結果は別の通知でお知らせします',
   DISABLED: '無効になっているため行いません',
   NOT_CONNECTED: '準備ができていないため行いません',
+  MONTHLY_LIMIT: '今月の費用の上限に達したため行いません',
 };
 
 // 作成と完了が同時に起きると、作成の通知の写しが完了の状態になる
@@ -110,6 +117,23 @@ const incidentContent = ({
         ),
       };
     }
+    case 'INVESTIGATION_SKIPPED':
+      return {
+        title: ':warning: 調査を行いませんでした',
+        description: lines(
+          timeLine('発生時刻', openedAt),
+          skipReason ? `*理由*: ${INVESTIGATION[skipReason]}` : undefined,
+          '人が調査してください。',
+        ),
+      };
+    case 'INVESTIGATION_FAILED':
+      return {
+        title: ':warning: 調査が始まりませんでした',
+        description: lines(
+          timeLine('発生時刻', openedAt),
+          '調査結果は届きません。人が調査してください。',
+        ),
+      };
   }
 };
 
@@ -123,14 +147,17 @@ export const incidentMessage = (task: NotificationTask, adminUrl: string): Messa
 };
 
 export const reportMessage = (
-  { incidentId, outcome, report }: ReportInput,
+  { incidentId, outcome, trigger, report }: ReportInput,
   adminUrl: string,
 ): Message => {
   const partial = outcome === 'PARTIAL';
+  const heading = trigger === 'MANUAL' ? '疎通確認の結果が出ました' : '調査結果が出ました';
   return {
-    title: partial ? ':mag: 調査結果が出ました（途中まで）' : ':mag: 調査結果が出ました',
+    title: `:mag: ${heading}${partial ? '（途中まで）' : ''}`,
     description: lines(
-      partial ? '時間または費用の上限に達したため、途中までの結果です。' : undefined,
+      partial
+        ? '時間、費用、往復回数のいずれかの上限に達したため、途中までの結果です。'
+        : undefined,
       '*概要*',
       plainText(report.summary, 600),
       '',
