@@ -256,6 +256,7 @@ erDiagram
         string tool
         string input
         string output "AI に渡した内容"
+        boolean isError
         string startedAt
         number durationMs
     }
@@ -433,8 +434,9 @@ flowchart LR
 ```
 
 - tool は、実行 role ではなく**読み取り専用 role** の一時的な認証情報だけを使う（S-1）。
-- 読み取り専用 role では、投稿 table の中身、`/self-healing-bbs/secret/*`、すべての更新操作を明示的に拒否する。
+- 読み取り専用 role（`shbbs-investigation`）では、投稿 table の中身、`/self-healing-bbs/secret/*`、すべての更新操作を明示的に拒否する。許可した読み取り以外をすべて拒否する書き方にし、後から許可が加わっても更新できないようにする。
 - `lambda:GetFunction` はコードの download URL を返すため許可せず、`GetFunctionConfiguration` を使う。`ssm:GetParameterHistory` は `GetParameter` とは別の権限で値を返す [8] ため、秘密情報の path では両方を拒否する。
+- tool の仕様、権限の一覧、結果の上限は[詳細設計書](detail/investigation-tools.md)を参照。
 
 ### 7.2 情報の取得元
 
@@ -442,11 +444,11 @@ flowchart LR
 |---|---|---|
 | log | CloudWatch Logs（`bbs-api`、HTTP API の access log、`probe`） | 全障害 |
 | metric とアラーム | CloudWatch | 全障害 |
-| Lambda の設定 | `GetFunctionConfiguration`、`GetAlias`、`GetFunctionConcurrency` | F-1、F-3 |
+| Lambda の設定 | `GetFunctionConfiguration`、`GetAlias`、`GetFunctionConcurrency`、`GetAccountSettings`（同時実行数の上限）、`GetPolicy`（起動の許可） | F-1、F-3、F-7 |
 | アプリ設定と変更履歴 | SSM `config/*` の値と `GetParameterHistory`（最新 100 version） | F-2 |
 | デプロイ履歴 | SSM `deploy/history/*` の `GetParameterHistory` | F-1 |
 | IAM role の権限 | `bbs-api` の role の policy | F-4 |
-| API Gateway の設定 | 掲示板 HTTP API の route、integration、stage | F-7 |
+| API Gateway と CloudFront の設定 | 掲示板 HTTP API の route、integration、authorizer、stage と、掲示板の distribution の経路 | F-7 |
 | 設定変更の操作履歴 | CloudTrail の event history（無料、90 日） | F-3、F-4、F-7 |
 | アプリと Terraform のコード | artifact S3 の `source/{commit}/` | F-1、F-4、F-6、F-7 |
 
@@ -476,7 +478,7 @@ Opus 5.6 の利用上の注意 [10]:
 ### 7.4 prompt injection への対策（S-5）
 
 - 影響の上限は権限で決まる。指示に従わされても、AI には読み取り以外の手段がない。
-- log などの外部のデータは tool の結果としてだけ渡し、system prompt には含めない。
+- log などの外部のデータは tool の結果としてだけ渡し、system prompt には含めない。結果の JSON では `untrusted_data` に入れ、プログラムが書いた部分と区別する。
 - Slack に送る前に、メンション、リンク、書式の記号を全角に置き換えて無効にする。
 
 ## 8. 設定と秘密情報
@@ -688,6 +690,7 @@ npm workspaces を使う TypeScript の monorepo とする。
 │   ├── shared/             # logger、個人情報の除去、API の土台（認証、エラー応答）
 │   ├── web-shared/         # 画面の共通部分（ログイン、API client、投稿の表示、基本の style）
 │   ├── incident-store/     # インシデント table の読み書き
+│   ├── investigation-tools/ # 調査用 tool（読み取り専用）
 │   └── notifier/           # Slack 通知
 ├── infra/                  # Terraform（root module は 1 つ、領域ごとにファイルを分ける）
 │   └── modules/            # site（画面の配信一式）、lambda（関数、role、log group、alias の一式）
