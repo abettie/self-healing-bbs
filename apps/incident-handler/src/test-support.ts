@@ -15,13 +15,23 @@ export const createMemoryStore = () => {
   const incidents = new Map<string, Incident>();
   const history = new Map<string, AlarmEvent>();
   const tasks = new Map<string, Task & { leaseUntil?: number }>();
-  const state: { latest?: Latest; investigationEnabled: boolean } = { investigationEnabled: true };
+  const state: {
+    latest?: Latest;
+    investigationEnabled: boolean;
+    monthlyLimitReached: boolean;
+  } = { investigationEnabled: true, monthlyLimitReached: false };
+  /** 次の failAbandoned が返す内容 */
+  const abandoned: { incidentId: string; previous: 'PENDING' | 'RUNNING' }[] = [];
   let sequence = 0;
 
   const record = (incidentId: string, event: AlarmEvent) =>
     history.set(`${incidentId}#${event.at}#${event.alarmName}`, event);
 
-  const store: IncidentStore = {
+  // incident-handler が使う操作だけを持つ
+  const store: Pick<
+    IncidentStore,
+    'load' | 'commit' | 'addHistory' | 'listTasks' | 'claimTask' | 'completeTask' | 'failAbandoned'
+  > = {
     async load() {
       await yieldTurn();
       return structuredClone(state);
@@ -60,7 +70,23 @@ export const createMemoryStore = () => {
       await yieldTurn();
       tasks.delete(taskId);
     },
+    async failAbandoned(now) {
+      await yieldTurn();
+      const failed = abandoned.splice(0);
+      for (const { incidentId, previous } of failed) {
+        if (previous !== 'PENDING') continue;
+        const taskId = String((sequence += 1)).padStart(4, '0');
+        const incident = incidents.get(incidentId)!;
+        tasks.set(taskId, {
+          taskId,
+          kind: 'INVESTIGATION_FAILED',
+          incident,
+          createdAt: now.toISOString(),
+        });
+      }
+      return failed;
+    },
   };
 
-  return { store, state, incidents, history, tasks };
+  return { store: store as IncidentStore, state, incidents, history, tasks, abandoned };
 };

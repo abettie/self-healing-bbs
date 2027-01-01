@@ -111,6 +111,7 @@ describe('検知の通知', () => {
   test.each([
     ['DISABLED', '無効になっているため行いません'],
     ['NOT_CONNECTED', '準備ができていないため行いません'],
+    ['MONTHLY_LIMIT', '今月の費用の上限に達したため行いません'],
   ] as const)('調査しない理由が %s なら、そのことを伝える', async (skipReason, text) => {
     const { description } = await send(task('OPENED', { ...incident, skipReason }));
     expect(description).toContain(`*自動調査*: ${text}\n`);
@@ -137,6 +138,33 @@ describe('検知の通知', () => {
   test('アラームがなければ、項目ごと省く', async () => {
     const { description } = await send(task('OPENED', { ...incident, alarmNames: [] }));
     expect(description).not.toContain('検知した内容');
+  });
+});
+
+test('調査を行わなかった通知は、理由と人が調べる旨を伝える', async () => {
+  await expect(
+    send(task('INVESTIGATION_SKIPPED', { ...incident, skipReason: 'MONTHLY_LIMIT' })),
+  ).resolves.toEqual({
+    textType: 'client-markdown',
+    title: ':warning: 調査を行いませんでした',
+    description: [
+      '*発生時刻*: 2027-01-01 10:00:05（日本時間）',
+      '*理由*: 今月の費用の上限に達したため行いません',
+      '人が調査してください。',
+      LINK,
+    ].join('\n'),
+  });
+});
+
+test('調査が始まらなかった通知', async () => {
+  await expect(send(task('INVESTIGATION_FAILED'))).resolves.toEqual({
+    textType: 'client-markdown',
+    title: ':warning: 調査が始まりませんでした',
+    description: [
+      '*発生時刻*: 2027-01-01 10:00:05（日本時間）',
+      '調査結果は届きません。人が調査してください。',
+      LINK,
+    ].join('\n'),
   });
 });
 
@@ -193,6 +221,7 @@ describe('調査結果の通知', () => {
   const input: ReportInput = {
     incidentId: 'inc-1',
     outcome: 'COMPLETED',
+    trigger: 'ALARM',
     report: {
       summary: '投稿が失敗した',
       impact: '全員が投稿できない',
@@ -222,7 +251,7 @@ describe('調査結果の通知', () => {
     [
       'PARTIAL',
       ':mag: 調査結果が出ました（途中まで）',
-      ['時間または費用の上限に達したため、途中までの結果です。'],
+      ['時間、費用、往復回数のいずれかの上限に達したため、途中までの結果です。'],
     ],
   ] as const)('%s', async (outcome, title, head) => {
     const { notifier, published } = setup();
@@ -241,6 +270,15 @@ describe('調査結果の通知', () => {
     });
   });
 
+  test.each([
+    ['COMPLETED', ':mag: 疎通確認の結果が出ました'],
+    ['PARTIAL', ':mag: 疎通確認の結果が出ました（途中まで）'],
+  ] as const)('手動の %s は、疎通確認の題名にする', async (outcome, title) => {
+    const { notifier, published } = setup();
+    await notifier.notifyReport({ ...input, outcome, trigger: 'MANUAL' });
+    expect(published().content.title).toBe(title);
+  });
+
   test('全項目が長くても、公式の上限に収まる', async () => {
     const { notifier, published } = setup();
     const long = '🔥'.repeat(10_000);
@@ -248,6 +286,7 @@ describe('調査結果の通知', () => {
     await notifier.notifyReport({
       incidentId: '00000000-0000-7000-8000-000000000000',
       outcome: 'PARTIAL',
+      trigger: 'ALARM',
       report: { summary: long, impact: long, cause: long, actions: long },
     });
 

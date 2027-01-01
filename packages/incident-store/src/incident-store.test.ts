@@ -20,7 +20,7 @@ interface Write {
 }
 
 interface Input extends Write {
-  TransactItems?: { Put?: Write; Update?: Write }[];
+  TransactItems?: { Put?: Write; Update?: Write; Delete?: Write }[];
   ExclusiveStartKey?: unknown;
   ConsistentRead?: boolean;
 }
@@ -67,6 +67,7 @@ const setup = (respond: (call: Call) => object | undefined = () => ({})) => {
   const store = createIncidentStore({
     client: DynamoDBDocumentClient.from(client),
     tableName: 'incidents',
+    sleep: () => Promise.resolve(),
   });
   return { store, calls };
 };
@@ -106,7 +107,7 @@ describe('load', () => {
         : { Item: { enabled: { BOOL: true } } },
     );
 
-    await expect(store.load()).resolves.toStrictEqual({
+    await expect(store.load(NOW)).resolves.toStrictEqual({
       latest: {
         incident: {
           incidentId: 'inc-1',
@@ -117,17 +118,20 @@ describe('load', () => {
         version: 3,
       },
       investigationEnabled: true,
+      monthlyLimitReached: false,
     });
-    expect(calls.map(({ input }) => input.ConsistentRead)).toEqual([true, true]);
+    expect(calls.map(({ input }) => input.ConsistentRead)).toEqual([true, true, true]);
+    expect(calls[2]!.input.Key).toEqual({ pk: { S: 'CONTROL' }, sk: { S: 'USAGE#2026-12' } });
   });
 
   test.each([{}, { Item: { enabled: { S: 'true' } } }])(
     '設定が true でなければ無効にする（%j）',
     async (settings) => {
       const { store } = setup(({ input }) => (input.Key!.sk!.S === 'SETTINGS' ? settings : {}));
-      await expect(store.load()).resolves.toEqual({
+      await expect(store.load(NOW)).resolves.toEqual({
         latest: undefined,
         investigationEnabled: false,
+        monthlyLimitReached: false,
       });
     },
   );
@@ -140,7 +144,15 @@ describe('commit', () => {
     await store.commit(change, undefined, NOW);
 
     expect(calls.map(({ operation }) => operation)).toEqual(['TransactWriteItems']);
-    const [latest, meta, history, ...tasks] = calls[0]!.input.TransactItems!;
+    const [latest, meta, history, ...rest] = calls[0]!.input.TransactItems!;
+    const tasks = rest.slice(0, -1);
+    expect(rest.at(-1)!.Put!.Item).toMatchObject({
+      pk: { S: 'CONTROL' },
+      sk: { S: 'ACTIVE#inc-1' },
+      incidentId: { S: 'inc-1' },
+      deadline: { N: String(NOW.getTime() + 15 * 60_000) },
+      expiresAt: { N: String(EPOCH + 7 * DAY) },
+    });
     expect(latest!.Put!.ConditionExpression).toBe('attribute_not_exists(pk)');
     expect(latest!.Put!.Item!.version).toEqual({ N: '1' });
     expect(Object.keys(latest!.Put!.Item!)).not.toContain('resolvedAt');
@@ -288,5 +300,273 @@ test('completeTask は引き渡しを消す', async () => {
   expect(calls[0]).toMatchObject({
     operation: 'DeleteItem',
     input: { Key: { pk: { S: 'CONTROL' }, sk: { S: 'TASK#1' } } },
+  });
+});
+
+test.each([
+  [4_000_000, false],
+  [4_000_001, true],
+])('月の費用が %d なら、上限に達したかは %s', async (spent, reached) => {
+  const { store } = setup(({ input }) =>
+    input.Key!.sk!.S!.startsWith('USAGE#') ? { Item: { spentMicroUsd: { N: String(spent) } } } : {},
+  );
+  await expect(store.load(NOW)).resolves.toMatchObject({ monthlyLimitReached: reached });
+});
+
+const metaItem = (investigation: string) => ({
+  pk: { S: 'INC#inc-1' },
+  sk: { S: 'META' },
+  incidentId: { S: 'inc-1' },
+  status: { S: 'OPEN' },
+  openedAt: { S: NOW.toISOString() },
+  alarmNames: { L: [{ S: 'a' }] },
+  investigation: { S: investigation },
+});
+
+const isTransaction = ({ operation }: Call) => operation === 'TransactWriteItems';
+const keyOf = (write: Write | undefined) => (write?.Key ?? write?.Item)?.sk?.S;
+
+describe('failAbandoned', () => {
+  const active = (deadline: number) => ({
+    Items: [{ incidentId: { S: 'inc-1' }, deadline: { N: String(deadline) } }],
+  });
+  const respond =
+    (investigation: string, deadline = NOW.getTime() - 1, failed?: object) =>
+    (call: Call) => {
+      if (call.operation === 'Query') return active(deadline);
+      if (call.operation === 'GetItem') return { Item: metaItem(investigation) };
+      return isTransaction(call) ? failed : {};
+    };
+
+  test('期限の前なら何もしない', async () => {
+    const { store, calls } = setup(respond('PENDING', NOW.getTime()));
+    await expect(store.failAbandoned(NOW)).resolves.toEqual([]);
+    expect(calls.map(({ operation }) => operation)).toEqual(['Query']);
+  });
+
+  test('始まらなかった調査は FAILED にして、通知を依頼する', async () => {
+    const { store, calls } = setup(respond('PENDING'));
+
+    await expect(store.failAbandoned(NOW)).resolves.toEqual([
+      { incidentId: 'inc-1', previous: 'PENDING' },
+    ]);
+
+    const [meta, activeDelete, task] = calls.find(isTransaction)!.input.TransactItems!;
+    expect(meta!.Update).toMatchObject({
+      ConditionExpression: '#investigation = :previous',
+      ExpressionAttributeValues: {
+        ':previous': { S: 'PENDING' },
+        ':investigation': { S: 'FAILED' },
+        ':failureReason': { S: 'ABANDONED' },
+        ':investigationFinishedAt': { S: NOW.toISOString() },
+      },
+    });
+    expect(keyOf(activeDelete!.Delete)).toBe('ACTIVE#inc-1');
+    expect(task!.Put!.Item).toMatchObject({ kind: { S: 'INVESTIGATION_FAILED' } });
+    expect(calls.filter(({ operation }) => operation === 'GetItem')[0]!.input.ConsistentRead).toBe(
+      true,
+    );
+  });
+
+  test('実行中のまま期限を過ぎた調査は、通知を依頼しない', async () => {
+    const { store, calls } = setup(respond('RUNNING'));
+
+    await expect(store.failAbandoned(NOW)).resolves.toEqual([
+      { incidentId: 'inc-1', previous: 'RUNNING' },
+    ]);
+    expect(calls.find(isTransaction)!.input.TransactItems).toHaveLength(2);
+  });
+
+  test('終わっていれば期限だけを消す', async () => {
+    const { store, calls } = setup(respond('COMPLETED'));
+
+    await expect(store.failAbandoned(NOW)).resolves.toEqual([]);
+    expect(calls.at(-1)!.operation).toBe('DeleteItem');
+    expect(calls.some(isTransaction)).toBe(false);
+  });
+
+  test('競合したら次回に任せる', async () => {
+    const { store } = setup(
+      respond('PENDING', undefined, cancelled('ConditionalCheckFailed', 'None', 'None')),
+    );
+    await expect(store.failAbandoned(NOW)).resolves.toEqual([]);
+  });
+});
+
+describe('startInvestigation と startManual', () => {
+  const start = { incidentId: 'inc-1', model: 'claude-opus-5-6', now: NOW };
+
+  test('開始、予約、期限を 1 つの transaction で書く', async () => {
+    const { store, calls } = setup();
+
+    await expect(store.startInvestigation(start)).resolves.toBe('STARTED');
+
+    const [meta, usage, active] = calls[0]!.input.TransactItems!;
+    expect(meta!.Update).toMatchObject({
+      ConditionExpression: '#investigation = :previous',
+      ExpressionAttributeValues: {
+        ':previous': { S: 'PENDING' },
+        ':investigation': { S: 'RUNNING' },
+      },
+    });
+    expect(usage!.Update).toMatchObject({
+      Key: { sk: { S: 'USAGE#2026-12' } },
+      UpdateExpression: 'ADD spentMicroUsd :reserve',
+      ConditionExpression: 'attribute_not_exists(spentMicroUsd) OR spentMicroUsd <= :available',
+      ExpressionAttributeValues: {
+        ':reserve': { N: '1000000' },
+        ':available': { N: '4000000' },
+      },
+    });
+    expect(active!.Put!.Item!.deadline).toEqual({ N: String(NOW.getTime() + 15 * 60_000) });
+  });
+
+  test.each([
+    [['ConditionalCheckFailed', 'None', 'None'], 'DUPLICATE'],
+    [['None', 'ConditionalCheckFailed', 'None'], 'MONTHLY_LIMIT'],
+    [['ConditionalCheckFailed', 'ConditionalCheckFailed', 'None'], 'DUPLICATE'],
+  ])('取り消し理由が %j なら %s', async (codes, result) => {
+    const { store } = setup(() => cancelled(...codes));
+    await expect(store.startInvestigation(start)).resolves.toBe(result);
+    await expect(store.startManual(start)).resolves.toBe(result);
+  });
+
+  test('transaction の競合はやり直し、続けば ConflictError', async () => {
+    let count = 0;
+    const once = setup(() =>
+      (count += 1) === 1 ? cancelled('None', 'TransactionConflict', 'None') : {},
+    );
+    await expect(once.store.startInvestigation(start)).resolves.toBe('STARTED');
+    expect(once.calls).toHaveLength(2);
+
+    const always = setup(() => cancelled('TransactionConflict', 'None', 'None'));
+    await expect(always.store.startInvestigation(start)).rejects.toBeInstanceOf(ConflictError);
+    expect(always.calls).toHaveLength(5);
+  });
+
+  test('手動は META を新しく作り、LATEST を変えない', async () => {
+    const { store, calls } = setup();
+
+    await store.startManual(start);
+
+    const items = calls[0]!.input.TransactItems!;
+    expect(items[0]!.Put!.ConditionExpression).toBe('attribute_not_exists(pk)');
+    expect(items[0]!.Put!.Item).toMatchObject({
+      status: { S: 'RESOLVED' },
+      trigger: { S: 'MANUAL' },
+      investigation: { S: 'RUNNING' },
+      openedAt: { S: NOW.toISOString() },
+      resolvedAt: { S: NOW.toISOString() },
+      alarmNames: { L: [] },
+      gsi1pk: { S: 'INCIDENTS' },
+      expiresAt: { N: String(EPOCH + 90 * DAY) },
+    });
+    expect(items.map((item) => keyOf(item.Put ?? item.Update))).not.toContain('LATEST');
+  });
+});
+
+describe('skipInvestigation', () => {
+  const skip = { incident, reason: 'MONTHLY_LIMIT' as const, now: NOW };
+
+  test('SKIPPED、期限の削除、通知の依頼をまとめて書く', async () => {
+    const { store, calls } = setup();
+
+    await expect(store.skipInvestigation(skip)).resolves.toBe(true);
+
+    const [meta, active, task] = calls[0]!.input.TransactItems!;
+    expect(meta!.Update!.ExpressionAttributeValues).toMatchObject({
+      ':previous': { S: 'PENDING' },
+      ':investigation': { S: 'SKIPPED' },
+      ':skipReason': { S: 'MONTHLY_LIMIT' },
+    });
+    expect(keyOf(active!.Delete)).toBe('ACTIVE#inc-1');
+    expect(task!.Put!.Item).toMatchObject({
+      kind: { S: 'INVESTIGATION_SKIPPED' },
+      incident: { M: { skipReason: { S: 'MONTHLY_LIMIT' } } },
+    });
+  });
+
+  test('すでに PENDING でなければ false', async () => {
+    const { store } = setup(() => cancelled('ConditionalCheckFailed', 'None', 'None'));
+    await expect(store.skipInvestigation(skip)).resolves.toBe(false);
+  });
+});
+
+test('addSteps は 4 桁の連番で書く', async () => {
+  const { store, calls } = setup();
+  const step = {
+    tool: 'get_alarms',
+    input: '{}',
+    output: '{}',
+    isError: false,
+    startedAt: NOW.toISOString(),
+    durationMs: 1,
+  };
+
+  await store.addSteps('inc-1', 9, [step, step], NOW);
+
+  expect(calls.map(({ input }) => input.Item!.sk!.S)).toEqual(['STEP#0009', 'STEP#0010']);
+  expect(calls[0]!.input.Item!.expiresAt).toEqual({ N: String(EPOCH + 90 * DAY) });
+});
+
+describe('finishInvestigation', () => {
+  const finish = {
+    incidentId: 'inc-1',
+    startedAt: new Date('2026-11-30T23:59:00.000Z'),
+    outcome: 'PARTIAL' as const,
+    costMicroUsd: 400_000,
+    limit: 'COST' as const,
+    report: {
+      verdict: 'cause_unknown' as const,
+      confidence: 'none' as const,
+      summary: 's',
+      impact: 'i',
+      cause: 'c',
+      evidence: [],
+      actions: [
+        {
+          kind: 'check' as const,
+          target: null,
+          value: null,
+          detail: 'd',
+          procedure: [],
+          command: null,
+        },
+      ],
+      checked: 'c',
+      unresolved: 'u',
+      suspicious_instructions: false,
+      sanitized: false,
+    },
+    now: NOW,
+  };
+
+  test('状態、報告、予約した月の精算、期限の削除をまとめて書く', async () => {
+    const { store, calls } = setup();
+
+    await store.finishInvestigation(finish);
+
+    const [meta, report, usage, active] = calls[0]!.input.TransactItems!;
+    expect(meta!.Update!.ConditionExpression).toBe('#investigation = :previous');
+    expect(meta!.Update!.ExpressionAttributeNames!['#limit']).toBe('limit');
+    expect(meta!.Update!.ExpressionAttributeValues).toMatchObject({
+      ':previous': { S: 'RUNNING' },
+      ':investigation': { S: 'PARTIAL' },
+      ':costUsd': { N: '0.4' },
+      ':limit': { S: 'COST' },
+    });
+    expect(report!.Put!.Item).toMatchObject({ sk: { S: 'REPORT' }, summary: { S: 's' } });
+    expect(usage!.Update).toMatchObject({
+      Key: { sk: { S: 'USAGE#2026-11' } },
+      ExpressionAttributeValues: { ':difference': { N: '-600000' } },
+    });
+    expect(keyOf(active!.Delete)).toBe('ACTIVE#inc-1');
+  });
+
+  test('RUNNING でなければ ConflictError', async () => {
+    const { store } = setup(() => cancelled('ConditionalCheckFailed', 'None', 'None'));
+    await expect(
+      store.finishInvestigation({ ...finish, report: undefined }),
+    ).rejects.toBeInstanceOf(ConflictError);
   });
 });

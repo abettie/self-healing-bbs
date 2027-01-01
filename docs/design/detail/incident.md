@@ -7,7 +7,7 @@
 | 対応する要求 | H-3、H-10、S-4、S-8、A-4、N-2、N-11 |
 | 前提 | [基本設計書](../basic-design.md) 5.2、6 章、[監視](monitoring.md) |
 
-Slack への通知は[別の詳細設計書](notification.md)で扱う。AI による調査（T14）と画面（T15）は含まない。それらをつなぐ境界だけを用意する（[7 章](#7-通知と調査への引き渡し)）。
+Slack への通知は[別の詳細設計書](notification.md)で扱う。AI による調査（[別の詳細設計書](investigator.md)）と画面（T15）は含まない。それらをつなぐ境界だけを扱う（[7 章](#7-通知と調査への引き渡し)）。
 
 ## 1. 要点
 
@@ -28,7 +28,7 @@ flowchart LR
     IH -->|DescribeAlarms| CW
     IH <--> DB[("インシデント table")]
     IH --> SL["Slack 通知"]
-    IH -.->|T14 で接続| IV["investigator Lambda"]
+    IH -->|非同期で起動| IV["investigator Lambda"]
     IH -.->|Errors| A6["アラーム 6<br/>受信処理の失敗"]
 ```
 
@@ -134,13 +134,14 @@ stateDiagram-v2
 
 ### 調査の状態
 
-このタスクが決めるのは、最初の状態だけである。以降の変化は[基本設計書](../basic-design.md#63-インシデントの状態) 6.3 のとおりで、T14 が実装する。
+作成時に決めるのは、最初の状態だけである。以降は `investigator` が変える（[調査エージェント](investigator.md#調査の状態)）。ただし、作成または開始から 15 分たっても終わらない調査は、`incident-handler` が `FAILED` にする。
 
 | 条件 | `investigation` | `skipReason` | 調査の依頼 |
 |---|---|---|---|
 | 自動調査が有効 | `PENDING` | なし | 作る |
 | 自動調査が無効 | `SKIPPED` | `DISABLED` | 作らない |
-| 調査の起動先がつながっていない（T14 まで） | `SKIPPED` | `NOT_CONNECTED` | 作らない |
+| 今月の AI の費用の残りが 1 USD 未満 | `SKIPPED` | `MONTHLY_LIMIT` | 作らない |
+| 調査の起動先の環境変数がない（apply の前） | `SKIPPED` | `NOT_CONNECTED` | 作らない |
 
 設定は、インシデントを作るときに 1 回だけ見る。後から有効にしても、すでに作られたインシデントは調査しない。
 
@@ -155,13 +156,15 @@ table は `shbbs-incidents`（on-demand）。全体の ER 図は[基本設計書
 | 最新のインシデント | `CONTROL` | `LATEST` | インシデントと同じ項目（`investigation` を除く）、`version` | しない（常に 1 件） |
 | 引き渡し | `CONTROL` | `TASK#{ID}` | `kind`、`incident`、`leaseUntil` | 済んだら消す。残っても 1 日後 |
 | 自動調査の設定 | `CONTROL` | `SETTINGS` | `enabled` | しない |
-| 月の AI 費用（T14） | `CONTROL` | `USAGE#{年月}` | `spentUsd` | T14 で決める |
+| 調査の過程、調査結果 | `INC#{incidentId}` | `STEP#{連番}`、`REPORT` | [調査エージェント](investigator.md#10-記録) 10 章 | 記録の 90 日後 |
+| 終わっていない調査 | `CONTROL` | `ACTIVE#{incidentId}` | `incidentId`、`deadline` | 終わったら消す。残っても 7 日後 |
+| 月の AI 費用 | `CONTROL` | `USAGE#{年月（UTC）}` | `spentMicroUsd` | しない（月に 1 件） |
 
 - ID は UUIDv7、時刻は ISO 8601（UTC、ミリ秒まで）である。
 - 一覧（T15）は GSI1 の `gsi1pk = INCIDENTS` を降順に読む。`gsi1sk` は `{openedAt}#{incidentId}` である。
 - `LATEST` は、未解決の 1 件を示すとともに、再発の判定と排他制御に使う。インシデントを変える書き込みは、必ず `version` を 1 つ進める。
 - `SETTINGS` がない場合や、`enabled` が `true` 以外の場合は「無効」とみなす。Terraform では作らず、T15 の画面が書く。
-- 月の費用の上限（S-3）は、`SETTINGS` への項目の追加と `USAGE` で実現できる。`skipReason` にも値を足せる。
+- 手動の疎通確認は、`trigger = MANUAL`、`status = RESOLVED` のインシデントとして一覧に残る。障害ではないので、画面では区別して表示する。
 - TTL による削除は、期限から数日遅れることがある [2]。
 - 記録するのはアラームの名前、状態、時刻だけである。event の `reason` や、投稿、利用者の情報は、table にも log にも入れない。
 
@@ -172,12 +175,14 @@ table は `shbbs-incidents`（on-demand）。全体の ER 図は[基本設計書
 | `OPENED` | インシデントの作成 | [通知](notification.md) |
 | `REOPENED` | 再発による再開 | 同上 |
 | `RESOLVED` | 完了（`resolution` で回復か監視の停止かを区別） | 同上 |
-| `INVESTIGATE` | 自動調査が有効なときの作成 | 調査（T14。それまでは作られない） |
+| `INVESTIGATION_SKIPPED` | 依頼した後、開始の時点で調査しないと決まった | 同上 |
+| `INVESTIGATION_FAILED` | 依頼した調査が 15 分たっても始まらない | 同上 |
+| `INVESTIGATE` | 調査を行うインシデントの作成 | [調査](investigator.md) |
 
 - 引き渡し先は `apps/incident-handler/src/index.ts` の `notify` と `startInvestigation` で渡す。`startInvestigation` がない間は、調査を依頼しない。
 - 引き渡しにはインシデントの内容の写しが入るので、通知の文面を作るために読み直さなくてよい。
 - 1 つの引き渡しが失敗しても、残りは続ける。最後に例外を投げ、再試行とアラーム 6 につなげる。
-- **引き渡しは「少なくとも 1 回」である**。同時の実行では 1 回になるが、相手を呼んだ直後に落ちると、もう 1 度呼ぶ。通知はまれな重複を許容する。調査は、`investigator` が `PENDING` → `RUNNING` を条件付きで書き、失敗したら何もせず終わることで 1 回に保つ（T14）。
+- **引き渡しは「少なくとも 1 回」である**。同時の実行では 1 回になるが、相手を呼んだ直後に落ちると、もう 1 度呼ぶ。通知はまれな重複を許容する。調査は、`investigator` が `PENDING` → `RUNNING` を条件付きで書き、失敗したら何もせず終わることで 1 回に保つ。
 
 ## 8. log
 
@@ -188,6 +193,9 @@ table は `shbbs-incidents`（on-demand）。全体の ER 図は[基本設計書
 | `incident_opened`、`incident_reopened`、`incident_resolved` | INFO | `incidentId`、`alarmNames`、`resolution`、`skipReason` |
 | `alarm_ignored` | INFO | `alarmName`、`state` |
 | `notification_sent` | INFO | `kind`、`incidentId` |
+| `investigation_requested` | INFO | `incidentId` |
+| `investigation_abandoned` | ERROR | `incidentId`、`previous`（`PENDING` か `RUNNING`） |
+| `investigation_abandon_failed` | ERROR | `error`（放置された調査の確認の失敗） |
 | `notification_not_connected` | INFO | `kind`、`incidentId`（通知先の環境変数がないとき） |
 | `task_failed` | ERROR | `kind`、`incidentId`、`error` |
 | `incident_handler_failed` | ERROR | `error` |
@@ -200,7 +208,7 @@ timeout は 30 秒、memory は 256 MB である。
 
 | 主体 | 権限 |
 |---|---|
-| `incident-handler` | 自分の log への書き込み、インシデント table の読み書き（`GetItem`、`Query`、`PutItem`、`UpdateItem`、`DeleteItem`）、`DescribeAlarms`、通知用の topic への送信、起動の失敗の event bus への記録 |
+| `incident-handler` | 自分の log への書き込み、インシデント table の読み書き（`GetItem`、`Query`、`PutItem`、`UpdateItem`、`DeleteItem`）、`DescribeAlarms`、通知用の topic への送信、`investigator` の alias `live` の起動、起動の失敗の event bus への記録 |
 | EventBridge、Scheduler | `incident-handler` の alias `live` の起動 |
 
 `DescribeAlarms` は、同じアカウントとリージョンのアラームの読み取りである。

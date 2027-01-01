@@ -1,5 +1,6 @@
 import { CloudWatchClient } from '@aws-sdk/client-cloudwatch';
 import { DynamoDBClient } from '@aws-sdk/client-dynamodb';
+import { LambdaClient } from '@aws-sdk/client-lambda';
 import { SNSClient } from '@aws-sdk/client-sns';
 import { DynamoDBDocumentClient } from '@aws-sdk/lib-dynamodb';
 import { createIncidentStore } from '@self-healing-bbs/incident-store';
@@ -7,6 +8,7 @@ import { awsClientConfig, createLogger, logDynamoDbErrors } from '@self-healing-
 import { z } from 'zod';
 import { describeAlarms } from './alarms';
 import { createHandler } from './handler';
+import { createStartInvestigation } from './investigate';
 import { createNotify } from './notify';
 
 const logger = createLogger('incident-handler');
@@ -31,6 +33,11 @@ export const handler = createHandler({
     topicArn: process.env.NOTIFICATION_TOPIC_ARN,
     adminUrl: process.env.ADMIN_URL,
     client: new SNSClient(awsClientConfig),
+    logger,
+  }),
+  startInvestigation: createStartInvestigation({
+    functionArn: process.env.INVESTIGATOR_FUNCTION_ARN,
+    client: new LambdaClient(awsClientConfig),
     logger,
   }),
 });

@@ -247,3 +247,55 @@ test('失敗は 1 回だけ log に出し、例外の message は出さない', 
   expect(events()).toEqual(['incident_handler_failed']);
   expect(output.text()).not.toContain(MESSAGE);
 });
+
+test('月の費用の上限に達していれば、調査を依頼せず理由を残す', async () => {
+  const { handler, set, state, incidents, startInvestigation, notified } = setup();
+  state.monthlyLimitReached = true;
+  set('a', 'ALARM');
+
+  await handler(stateChange('a', 'ALARM'));
+
+  expect([...incidents.values()][0]!.skipReason).toBe('MONTHLY_LIMIT');
+  expect(startInvestigation).not.toHaveBeenCalled();
+  expect(notified()).toEqual(['OPENED']);
+});
+
+test.each([
+  ['無効', { investigationEnabled: false }, true, 'DISABLED'],
+  ['起動先がない', {}, false, 'NOT_CONNECTED'],
+])('%s は、月の上限より優先する', async (_, override, connected, reason) => {
+  const { handler, set, state, incidents } = setup({ connected });
+  Object.assign(state, { monthlyLimitReached: true }, override);
+  set('a', 'ALARM');
+
+  await handler(stateChange('a', 'ALARM'));
+
+  expect([...incidents.values()][0]!.skipReason).toBe(reason);
+});
+
+test('放置された調査を FAILED にして log を出し、同じ実行で通知する', async () => {
+  const { handler, set, incidents, abandoned, notified, events } = setup();
+  set('a', 'ALARM');
+  await handler(stateChange('a', 'ALARM'));
+  const incidentId = [...incidents.keys()][0]!;
+  abandoned.push({ incidentId, previous: 'PENDING' });
+
+  await handler(RECONCILE);
+
+  expect(notified()).toEqual(['OPENED', 'INVESTIGATION_FAILED']);
+  expect(events()).toContain('investigation_abandoned');
+  expect(output.entries().find(({ event }) => event === 'investigation_abandoned')).toMatchObject({
+    level: 'ERROR',
+    incidentId,
+  });
+});
+
+test('放置された調査を確かめられなくても、引き渡しは続けて失敗にする', async () => {
+  const { handler, set, store, notified } = setup();
+  vi.spyOn(store, 'failAbandoned').mockRejectedValue(new Error('x'));
+  set('a', 'ALARM');
+
+  await expect(handler(stateChange('a', 'ALARM'))).rejects.toThrow('1 tasks failed');
+
+  expect(notified()).toEqual(['OPENED']);
+});

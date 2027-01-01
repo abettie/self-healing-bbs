@@ -243,6 +243,9 @@ erDiagram
         string resolution "RECOVERED / MONITORING_STOPPED"
         number costUsd
         string model
+        string trigger "MANUAL（手動の確認だけ）"
+        string limit "達した上限"
+        string failureReason "調査の失敗の理由"
         string gsi1pk "INCIDENTS（固定）"
         string gsi1sk "openedAt#incidentId"
         number expiresAt "TTL: 90 日後"
@@ -262,20 +265,25 @@ erDiagram
     }
     REPORT {
         string sortKey "REPORT"
+        string verdict "特定・不明・回復済み・異常なし"
+        string confidence "確度"
         string summary "概要"
         string impact "影響"
-        string cause "推定原因と確度"
-        string evidence "根拠"
-        string actions "推奨する対応"
+        string cause "推定原因"
+        list evidence "根拠"
+        list actions "推奨する対応と手順"
+        string checked "調べた範囲"
+        string unresolved "分からなかったこと"
     }
     CONTROL {
         string partitionKey "CONTROL"
-        string sortKey "SETTINGS / LATEST / TASK#ID / USAGE#年月"
+        string sortKey "SETTINGS / LATEST / TASK#ID / ACTIVE#ID / USAGE#年月"
         boolean enabled "自動調査の有効・無効"
         string incidentId "最新のインシデント"
         number version "排他制御"
         string kind "通知や調査への引き渡し"
-        number spentUsd "月の AI 費用"
+        number deadline "調査の期限"
+        number spentMicroUsd "月の AI 費用"
     }
 ```
 
@@ -377,10 +385,10 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> PENDING: インシデント作成
-    PENDING --> SKIPPED: 自動調査が無効、または費用の上限
+    PENDING --> SKIPPED: 自動調査が無効、または月の費用の上限
     PENDING --> RUNNING: 調査開始
     RUNNING --> COMPLETED: 調査結果を報告
-    RUNNING --> PARTIAL: 時間または費用の上限（途中までの結果を報告）
+    RUNNING --> PARTIAL: 時間、費用、往復の上限（途中までの結果を報告）
     RUNNING --> FAILED: エラー
     PENDING --> FAILED: 起動できない
     SKIPPED --> [*]
@@ -392,7 +400,7 @@ stateDiagram-v2
 - 対象のシステムは 1 つなので、同時に未解決にするインシデントは 1 件とする。
 - 完了から 30 分以内に同じアラームが発報したら、再発とみなして既存のインシデントを再開する。5 分以内なら、別のアラームでも再開する。それ以外は新規とする。
 - 監視を無効にしてアラームがなくなったときも完了にするが、回復とは区別して記録する。
-- `investigator` が強制終了すると `RUNNING` のまま残る。開始から 15 分を過ぎた `RUNNING` は `FAILED` として扱う。
+- `investigator` が強制終了すると `RUNNING` のまま残る。開始から 15 分を過ぎた `RUNNING` と、作成から 15 分を過ぎた `PENDING` は、`incident-handler` が `FAILED` にする。
 
 ### 6.4 エージェントを経由しない通知（S-9）
 
@@ -464,9 +472,9 @@ flowchart LR
 | model | `claude-opus-5-6`。疎通確認では `claude-haiku-5-5` |
 | 呼び出し | Anthropic の TypeScript SDK で、tool use の loop を自作する。1 回ごとに費用、時間、記録を制御するため |
 | 調査結果 | tool ではなく structured outputs で受け取り、プログラムが記録と通知を行う（H-9） |
-| prompt caching | **必須**。会話履歴を毎回送るため、使わないと 1 件 1 USD を超える（[11.2](#112-ai)） |
-| 時間の上限 | 9 分で調査を打ち切り、残りの時間で結果をまとめて報告する |
-| 費用の上限 | 1 件 1 USD。呼び出しのたびに usage から計算する。月 5 USD は、開始前に 1 USD 分の残りがあるかを確認する |
+| prompt caching | **必須**。会話履歴を毎回送るため、使わないと費用が 2 倍以上になる（[11.2](#112-ai)） |
+| 時間の上限 | 7 分で調査を打ち切り、10 分までに報告と記録を終える |
+| 費用の上限 | 1 件 1 USD。呼び出す前に最悪の場合の費用を計算し、超えうるなら呼び出さない。月 5 USD は、開始時に 1 USD を予約し、終了時に実費に直す |
 
 Opus 5.6 の利用上の注意 [10]:
 
@@ -475,10 +483,13 @@ Opus 5.6 の利用上の注意 [10]:
 - `tool_choice` で tool を強制できない。
 - `stop_reason` が `refusal` や `schema_enforcement_failed` の場合は、調査結果として扱わない。
 
+処理の流れ、上限の計算、報告の形式は[詳細設計書](detail/investigator.md)を参照。
+
 ### 7.4 prompt injection への対策（S-5）
 
 - 影響の上限は権限で決まる。指示に従わされても、AI には読み取り以外の手段がない。
 - log などの外部のデータは tool の結果としてだけ渡し、system prompt には含めない。結果の JSON では `untrusted_data` に入れ、プログラムが書いた部分と区別する。
+- 推奨する対応は、AI が種類と値を選び、手順とコマンドはプログラムが付ける。値は tool の結果と照合し、URL やコマンドらしい文字列は取り除く。
 - Slack に送る前に、メンション、リンク、書式の記号を全角に置き換えて無効にする。
 
 ## 8. 設定と秘密情報
@@ -506,7 +517,7 @@ Opus 5.6 の利用上の注意 [10]:
 - 登録はフェーズ 1 の apply（UW-2）の後ならいつでもよい。**UW-4〜UW-6 を済ませてからフェーズ 2 の apply（UW-7）を行う**。外形監視は、認証情報の登録とデプロイの後に、変数 `monitoring_enabled` で有効にする（[手順書](../runbook/monitoring.md)）。
 - parameter は Terraform の管理下にあるため、`terraform destroy` で秘密情報も削除される（I-7）。
 
-自動調査の設定（インシデント table の `CONTROL` / `SETTINGS`）は、初期値を「無効」とする。UW-7 の後、疎通確認の前に管理画面で有効にする。
+自動調査の設定（インシデント table の `CONTROL` / `SETTINGS`）は、初期値を「無効」とする。UW-7 の後、疎通確認（[手順書](../runbook/investigator.md)）が成功してから、管理画面で有効にする。手動の疎通確認は、無効のままでも動く。
 
 ## 9. Terraform とデプロイ
 
@@ -651,18 +662,18 @@ API Gateway の throttling は目標値であり、厳密な上限ではない [
 
 Claude Opus 5.6 の単価（100 万 token あたり）は、入力 4、cache 書き込み 5、cache 読み取り 0.20、出力 20 USD である [21]。
 
-1 件の調査で、tool の呼び出しを 15 往復、会話履歴を最大 6 万 token、出力を 1 万 token と仮定する。
+1 件の調査で、tool の呼び出しを 8 往復、会話履歴を最大 4.2 万 token、出力を 8,000 token と仮定する（根拠は[詳細設計書](detail/investigator.md#5-費用の見積もり)）。
 
 | 内訳 | 計算 | USD |
 |---|---|---|
-| cache 書き込み | 6 万 × 5 / 100 万 | 0.30 |
-| cache 読み取り | 平均 3 万 × 15 回 × 0.20 / 100 万 | 0.09 |
-| 出力（thinking を含む） | 1 万 × 20 / 100 万 | 0.20 |
-| **合計** | | **約 0.6** |
+| cache 書き込み | 4.2 万 × 5 / 100 万 | 0.21 |
+| cache 読み取り | 平均 2.4 万 × 8 回 × 0.20 / 100 万 | 0.04 |
+| 出力（thinking を含む） | 8,000 × 20 / 100 万 | 0.16 |
+| **合計** | | **約 0.4** |
 
-- 要求定義の概算と同じ約 0.6 USD で、月 5 USD なら約 8 件に相当する。
-- cache を使わないと、入力だけで 45 万 × 4 / 100 万 = 1.8 USD となり、1 件の上限を超える。
-- 会話履歴が 10 万 token になると約 0.85 USD に増える。tool の結果を短くすることが、費用の管理で最も重要である。
+- 要求定義の概算（約 0.6 USD）より少なく、月 5 USD なら約 10 件に相当する。
+- cache を使わないと、入力だけで約 20 万 × 4 / 100 万 = 0.8 USD となり、1 件の上限に近づく。
+- 上限を確実に守るため、会話履歴がおよそ 5 万 token を超えると報告に移る。tool の結果を短くすることが、費用の管理で最も重要である。
 - 疎通確認（Haiku 5.5）は、1 回 0.02 USD 以下である。
 
 ## 12. ログ
