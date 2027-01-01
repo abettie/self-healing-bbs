@@ -58,6 +58,8 @@ export const AuthProvider = ({ appName, adminOnly = false, children }: Props) =>
   const enter = useCallback(
     ({ username, isAdmin }: Pick<Session, 'username' | 'isAdmin'>) => {
       signedIn.current = true;
+      // 再読み込みやログインし直しの後に、削除の通知（history.state）を出し直さない
+      window.history.replaceState(null, '');
       // children を一度も描画せずに、token を消す
       if (adminOnly && !isAdmin) void leave(NOT_ADMIN_MESSAGE);
       else setState({ status: 'signed-in', username });
