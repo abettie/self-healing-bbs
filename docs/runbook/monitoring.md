@@ -77,11 +77,13 @@ done
 ### 2.2 手動で 1 回実行する
 
 ```bash
+RESULT=$(mktemp)
 aws lambda invoke --region ap-northeast-1 --function-name shbbs-probe --qualifier live \
-  --query FunctionError --output text /dev/stdout; echo
+  --query FunctionError --output text "$RESULT"
+cat "$RESULT"; echo; rm "$RESULT"
 ```
 
-`{"ok":true}` と `None` が表示されれば成功である。`errorMessage` が表示された場合は、`Probe failed at` に続く段階を 3 章の表で調べる。**成功するまで先に進まない**。
+1 行目に `None`、2 行目に `{"ok":true}` が表示されれば成功である。1 行目は異常終了の有無（`None` は異常なし）、2 行目は `probe` の結果を表す。`errorMessage` が表示された場合は、`Probe failed at` に続く段階を 3 章の表で調べる。**成功するまで先に進まない**。
 
 1 章の前に実行して `credentials` で失敗した場合は、1 章の後も最長 10 分は同じ失敗が続く（古い値を記憶しているため）。時間をおいて、もう 1 度実行する。
 
@@ -104,8 +106,15 @@ terraform -chdir=infra plan -out=tfplan
 続けて適用する。直前に手動で 1 回実行し、結果が CloudWatch に届くのを待つことで、開始直後の誤報を防ぐ。
 
 ```bash
+RESULT=$(mktemp)
 aws lambda invoke --region ap-northeast-1 --function-name shbbs-probe --qualifier live \
-  --query FunctionError --output text /dev/stdout; echo
+  --query FunctionError --output text "$RESULT"
+cat "$RESULT"; echo; rm "$RESULT"
+```
+
+2.2 と同じ 2 行が表示されたら、次を実行する。異なる場合は、適用せずに 3 章で調べる。
+
+```bash
 sleep 90
 terraform -chdir=infra apply tfplan
 rm infra/tfplan
