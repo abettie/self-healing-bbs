@@ -239,7 +239,11 @@ test('addHistory が transaction と競合したら ConflictError にする', as
 });
 
 test('引き渡しは最後の page まで読む', async () => {
-  const item = (taskId: string) => ({ taskId: { S: taskId }, kind: { S: 'OPENED' } });
+  const item = (taskId: string) => ({
+    taskId: { S: taskId },
+    kind: { S: 'OPENED' },
+    createdAt: { S: NOW.toISOString() },
+  });
   const { store, calls } = setup(({ input }) =>
     input.ExclusiveStartKey
       ? { Items: [item('2')] }
@@ -249,6 +253,7 @@ test('引き渡しは最後の page まで読む', async () => {
   const tasks = await store.listTasks();
 
   expect(tasks.map(({ taskId }) => taskId)).toEqual(['1', '2']);
+  expect(tasks[0]!.createdAt).toBe(NOW.toISOString());
   expect(calls.map(({ input }) => input.ConsistentRead)).toEqual([true, true]);
 });
 

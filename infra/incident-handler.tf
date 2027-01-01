@@ -3,6 +3,7 @@
 locals {
   incident_handler_name = "shbbs-incident-handler"
   incident_alarm_names  = [for alarm in local.incident_alarms : alarm.name]
+  default_event_bus_arn = "arn:aws:events:${local.region}:${data.aws_caller_identity.current.account_id}:event-bus/default"
 }
 
 # --- Lambda ---
@@ -17,6 +18,9 @@ module "incident_handler" {
   environment = {
     INCIDENTS_TABLE_NAME = aws_dynamodb_table.incidents.name
     ALARM_NAMES          = jsonencode(local.incident_alarm_names)
+
+    NOTIFICATION_TOPIC_ARN = aws_sns_topic.notifications.arn
+    ADMIN_URL              = module.admin_site.url
   }
 }
 
@@ -36,6 +40,17 @@ data "aws_iam_policy_document" "incident_handler" {
     actions   = ["cloudwatch:DescribeAlarms"]
     resources = ["arn:aws:cloudwatch:${local.region}:${data.aws_caller_identity.current.account_id}:alarm:*"]
   }
+
+  statement {
+    actions   = ["sns:Publish"]
+    resources = [aws_sns_topic.notifications.arn]
+  }
+
+  # 起動できなかったことを、失敗の送信先の event bus に送る
+  statement {
+    actions   = ["events:PutEvents"]
+    resources = [local.default_event_bus_arn]
+  }
 }
 
 resource "aws_iam_role_policy" "incident_handler" {
@@ -50,6 +65,15 @@ resource "aws_lambda_function_event_invoke_config" "incident_handler" {
   qualifier                    = module.incident_handler.alias_name
   maximum_retry_attempts       = 2
   maximum_event_age_in_seconds = 300
+
+  destination_config {
+    on_failure {
+      destination = local.default_event_bus_arn
+    }
+  }
+
+  # 権限がないと、送信先の設定に失敗する
+  depends_on = [aws_iam_role_policy.incident_handler]
 }
 
 # --- アラームの状態の変化 ---
@@ -142,15 +166,16 @@ resource "aws_scheduler_schedule" "incident_reconcile" {
 
 # incident_alarms に入れると、自分の失敗でインシデントを作ろうとする
 resource "aws_cloudwatch_metric_alarm" "incident_handler_errors" {
-  alarm_name          = "shbbs-incident-handler-errors"
-  alarm_description   = "incident-handler の実行が失敗した"
-  namespace           = "AWS/Lambda"
-  metric_name         = "Errors"
-  dimensions          = { FunctionName = module.incident_handler.function_name }
-  treat_missing_data  = "notBreaching"
-  statistic           = "Sum"
-  period              = 60
-  evaluation_periods  = 1
+  alarm_name         = "shbbs-incident-handler-errors"
+  alarm_description  = "incident-handler の実行が失敗した"
+  namespace          = "AWS/Lambda"
+  metric_name        = "Errors"
+  dimensions         = { FunctionName = module.incident_handler.function_name }
+  treat_missing_data = "notBreaching"
+  statistic          = "Sum"
+  period             = 60
+  # 5 分ごとの照合が失敗し続けたときに、通知が 5 分ごとに繰り返されるのを防ぐ
+  evaluation_periods  = 15
   datapoints_to_alarm = 1
   threshold           = 1
   comparison_operator = "GreaterThanOrEqualToThreshold"

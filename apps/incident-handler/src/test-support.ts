@@ -26,7 +26,7 @@ export const createMemoryStore = () => {
       await yieldTurn();
       return structuredClone(state);
     },
-    async commit(change, previousVersion) {
+    async commit(change, previousVersion, now) {
       await yieldTurn();
       if (state.latest?.version !== previousVersion) throw new ConflictError();
       const incident = structuredClone(change.incident);
@@ -35,7 +35,7 @@ export const createMemoryStore = () => {
       for (const event of change.history) record(incident.incidentId, event);
       for (const kind of change.tasks) {
         const taskId = String((sequence += 1)).padStart(4, '0');
-        tasks.set(taskId, { taskId, kind, incident });
+        tasks.set(taskId, { taskId, kind, incident, createdAt: now.toISOString() });
       }
     },
     async addHistory(incidentId, event) {
@@ -44,8 +44,8 @@ export const createMemoryStore = () => {
     },
     async listTasks() {
       await yieldTurn();
-      return [...tasks.values()].map(({ taskId, kind, incident }) =>
-        structuredClone({ taskId, kind, incident }),
+      return [...tasks.values()].map(({ taskId, kind, incident, createdAt }) =>
+        structuredClone({ taskId, kind, incident, createdAt }),
       );
     },
     async claimTask(taskId, now) {

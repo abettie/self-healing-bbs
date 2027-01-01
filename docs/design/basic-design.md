@@ -288,7 +288,7 @@ erDiagram
 
 ### 6.1 アラーム
 
-すべて標準解像度、期間 1 分、1 回の超過で発報とする。
+すべて標準解像度、期間 1 分、1 回の超過で発報とする。6 だけは、通知が繰り返されないよう、直近 15 分に 1 回でも超過があれば発報の状態を保つ。
 
 | # | アラーム | metric | データがないとき | 主に検知する障害 |
 |---|---|---|---|---|
@@ -397,19 +397,23 @@ stateDiagram-v2
 
 ```mermaid
 flowchart LR
-    IH["incident-handler"] -->|失敗・期限切れ| D["Lambda の<br/>on-failure destination"]
-    IV["investigator"] -->|失敗・期限切れ| D
+    IH["incident-handler"] -->|起動できない| D["Lambda の<br/>on-failure destination"]
+    IV["investigator"] -->|起動できない| D
+    IH -->|エラー| AL["アラーム 6"]
+    IV -->|エラー| AL7["アラーム 7"]
     D --> EB["EventBridge rule<br/>（文面を整形）"]
-    AL["アラーム 6、7"] --> SNS
+    AL --> EB
+    AL7 --> EB
     EB --> SNS["SNS topic"]
-    SNS --> Q["Slack への連携<br/>（T12 で確定）"]
+    SNS --> Q["Amazon Q Developer<br/>in chat applications"]
     Q --> S["Slack"]
 ```
 
 - この経路では **Lambda を使わない**。同時実行数を使い切った状況でも届くようにするためである。
 - 両関数の非同期起動は、event の有効期間を 5 分とする。retry は、`investigator` が 0 回、`incident-handler` が 2 回である（何度実行しても結果が同じになるように作り、一時的な失敗から自動で立ち直らせるため）。throttle された event は有効期間内で自動的に再試行され、期限が切れると on-failure destination に渡る [6]。
-- 連携方式の有力案は、Amazon Q Developer in chat applications（旧 AWS Chatbot）である。SNS を Slack に中継し、本プロジェクトで Slack の token を保管せずに済む。Lambda の失敗記録はそのままでは対応形式にならないため、EventBridge の input transformer で custom notification の形式 [7] に整形する。
-- 検知、調査結果、回復の通知にも同じ仕組みを使える。Slack の channel とあわせて T12 で確定する。
+- 関数のエラーはアラームが、起動の失敗は on-failure destination が受け持つ。同じ失敗を二重に通知しない。
+- 連携には Amazon Q Developer in chat applications（旧 AWS Chatbot）を使う。SNS を Slack に中継し、Slack の token を保管せずに済む。アラームと Lambda の失敗の event は、EventBridge の input transformer で custom notification の形式 [7] に整形する。
+- 検知、調査結果、回復の通知も、プログラムが同じ SNS topic に送る。文面、上限、Slack 側の権限は[詳細設計書](detail/notification.md)を参照。
 
 ## 7. 調査エージェント
 
@@ -473,7 +477,7 @@ Opus 5.6 の利用上の注意 [10]:
 
 - 影響の上限は権限で決まる。指示に従わされても、AI には読み取り以外の手段がない。
 - log などの外部のデータは tool の結果としてだけ渡し、system prompt には含めない。
-- Slack に送る前に、メンションとリンクの記法を無効にする。
+- Slack に送る前に、メンション、リンク、書式の記号を全角に置き換えて無効にする。
 
 ## 8. 設定と秘密情報
 
@@ -484,7 +488,6 @@ Opus 5.6 の利用上の注意 [10]:
 | `deploy/history/*` | String | デプロイ履歴 | 入れ物は Terraform、値は CI | CI、読み取り専用 role |
 | `secret/probe-credentials` | SecureString | 外形監視用アカウント | 人 | `probe` |
 | `secret/claude-api-key` | SecureString | Claude の API key | 人 | `investigator` の実行 role |
-| `secret/slack` | SecureString | Slack の認証情報（T12 の方式で必要な場合だけ作る） | 人 | T12 で決める |
 
 ### アプリ設定（F-2）
 
@@ -633,7 +636,7 @@ API Gateway の throttling は目標値であり、厳密な上限ではない [
 | CloudWatch Logs | 約 0.4 GB | 取り込み 0.76 / GB | 5 GB | 0 |
 | Lambda | 約 22 万回、約 4.2 万 GB 秒 | 0.20 / 100 万回、0.0000133 / GB 秒 | 100 万回、40 万 GB 秒 | 0 |
 | CloudFront | 約 18 万回 | - | 1,000 万回、1 TB | 0 |
-| Cognito、Scheduler、SNS、KMS、SSM、Budgets | 無料の範囲 | - | - | 0 |
+| Cognito、Scheduler、SNS、Amazon Q Developer、KMS、SSM、Budgets | 無料の範囲 | - | - | 0 |
 | **合計** | | | | **約 0.42** |
 
 - CloudWatch の無料枠は、標準解像度のアラーム 10、custom metric 10、log 5 GB、API 100 万回である [20]。標準の metric は無料だが、`GetMetricData` は常に課金されるため、tool では `GetMetricStatistics` を使う。
@@ -699,21 +702,18 @@ npm workspaces を使う TypeScript の monorepo とする。
 
 ## 14. 未決事項
 
-| 内容 | 推奨案 | 決める時期 |
-|---|---|---|
-| Slack の channel と連携方式 | Amazon Q Developer in chat applications | T12 の着手前 |
-
-次の事項は、2026-12-28 にユーザーの回答で確定した。
+残っている未決事項はない。次の事項は、ユーザーの回答で確定した（日付のないものは 2026-12-28）。
 
 | 内容 | 決定 |
 |---|---|
 | F-3 の前提 | 規定値を「設定しない」とし、上限の引き上げも申請する（[10.2](#102-f-3-の扱い)） |
 | CloudWatch などの無料枠 | 同じアカウントのほかの用途では使っていない。[11 章](#11-費用の試算)の試算のまま進める |
 | GitHub の OIDC provider | 未作成。Terraform で作る（`infra/deploy.tf`） |
+| Slack の連携方式（2027-01-01） | Amazon Q Developer in chat applications。channel の ID は変数で渡す |
 
 ## 15. 出典
 
-確認日はすべて 2026-12-28。
+確認日は、7 が 2027-01-01、ほかは 2026-12-28。
 
 | 番号 | 内容 | URL |
 |---|---|---|

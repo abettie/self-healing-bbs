@@ -1,5 +1,6 @@
 import { ConflictError } from '@self-healing-bbs/incident-store';
 import type { AlarmEvent, IncidentStore, Task } from '@self-healing-bbs/incident-store';
+import type { NotificationTask } from '@self-healing-bbs/notifier';
 import { SafeError } from '@self-healing-bbs/shared';
 import type { createLogger } from '@self-healing-bbs/shared';
 import type { Context } from 'aws-lambda';
@@ -30,7 +31,7 @@ export const createHandler = ({
   describeAlarms: () => Promise<Map<string, Alarm>>;
   alarmNames: string[];
   logger: ReturnType<typeof createLogger>;
-  notify: (task: Task) => Promise<void>;
+  notify: (task: NotificationTask) => Promise<void>;
   startInvestigation?: (task: Task) => Promise<void>;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
@@ -77,7 +78,7 @@ export const createHandler = ({
   };
 
   const dispatch = async (task: Task) => {
-    if (task.kind !== 'INVESTIGATE') return notify(task);
+    if (task.kind !== 'INVESTIGATE') return notify({ ...task, kind: task.kind });
     if (!startInvestigation) throw new SafeError('investigation is not connected');
     return startInvestigation(task);
   };

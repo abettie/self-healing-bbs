@@ -207,8 +207,8 @@ export const createIncidentStore = ({
             ExclusiveStartKey: startKey,
           }),
         );
-        for (const { taskId, kind, incident } of Items as Task[]) {
-          tasks.push({ taskId, kind, incident });
+        for (const { taskId, kind, incident, createdAt } of Items as Task[]) {
+          tasks.push({ taskId, kind, incident, createdAt });
         }
         startKey = LastEvaluatedKey;
       } while (startKey);

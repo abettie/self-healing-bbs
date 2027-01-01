@@ -8,7 +8,7 @@
 | 前提 | [基本設計書](../basic-design.md) 6.1、8 章、10 章、11 章、[認証と API の骨格](auth-and-api.md)、[掲示板 API](posts-api.md) |
 | 手順書 | [監視の開始と運用の手順](../../runbook/monitoring.md) |
 
-インシデントの作成（[インシデントの記録と集約](incident.md)）、通知（T12）、アラーム 6 と 7（対象の Lambda を作るタスク）は含まない。
+インシデントの作成（[インシデントの記録と集約](incident.md)）、[通知](notification.md)、アラーム 6 と 7（対象の Lambda を作るタスク）は含まない。
 
 ## 1. 要点
 
@@ -185,7 +185,7 @@ flowchart TD
 - 4 は、`bbs-api` の log の `dynamodb_error` を metric filter で数える。一致しない log には 0 を記録し、回復がすぐ分かるようにする [3]。
 - 1 つの障害で複数のアラームが鳴る。1 件にまとめるのは [`incident-handler`](incident.md) である。
 - `Errors` は `probe` の失敗だけでなく、timeout でも増える [4]。
-- 発報しても、T12 まではどこにも通知されない。
+- 発報は、[Slack の設定](../../runbook/slack.md)を済ませるまで、どこにも通知されない。
 
 ### 後続タスクへの受け渡し
 

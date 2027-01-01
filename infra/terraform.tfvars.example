@@ -2,3 +2,9 @@ budget_notification_email = "you@example.com"
 
 # 外形監視用アカウントの登録と probe のデプロイが済んだら有効にする
 # monitoring_enabled = true
+
+# Amazon Q Developer に Slack の workspace を登録したら、通知先を指定する（値は例）
+# slack_notification = {
+#   workspace_id = "T0000000000"
+#   channel_id   = "C0000000000"
+# }
