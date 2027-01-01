@@ -121,13 +121,14 @@ describe('load', () => {
       monthlyLimitReached: false,
     });
     expect(calls.map(({ input }) => input.ConsistentRead)).toEqual([true, true, true]);
+    expect(calls[1]!.input.Key).toEqual({ pk: { S: 'SETTINGS' }, sk: { S: 'INVESTIGATION' } });
     expect(calls[2]!.input.Key).toEqual({ pk: { S: 'CONTROL' }, sk: { S: 'USAGE#2026-12' } });
   });
 
   test.each([{}, { Item: { enabled: { S: 'true' } } }])(
     '設定が true でなければ無効にする（%j）',
     async (settings) => {
-      const { store } = setup(({ input }) => (input.Key!.sk!.S === 'SETTINGS' ? settings : {}));
+      const { store } = setup(({ input }) => (input.Key!.pk!.S === 'SETTINGS' ? settings : {}));
       await expect(store.load(NOW)).resolves.toEqual({
         latest: undefined,
         investigationEnabled: false,

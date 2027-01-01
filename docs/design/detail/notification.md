@@ -8,7 +8,7 @@
 | 前提 | [基本設計書](../basic-design.md) 6 章、[インシデントの記録と集約](incident.md) |
 | 手順書 | [Slack 通知の設定手順](../../runbook/slack.md)（UW-5） |
 
-調査結果を作る処理（[調査エージェント](investigator.md)）と、管理画面のインシデントの画面（T15）は含まない。
+調査結果を作る処理（[調査エージェント](investigator.md)）と、管理画面の[インシデントの画面](ops-console.md)は含まない。
 
 ## 1. 要点
 
@@ -142,7 +142,7 @@ AI による推定です。一部の記号は全角に置き換えているの�
 確認すること: shbbs-investigator の log
 ```
 
-- 見出しは太字になり、最後の行は管理画面の `/incidents/{incidentId}` への link になる（画面は T15 で作る）。
+- 見出しは太字になり、最後の行は管理画面の `/incidents/{incidentId}` への link になる。
 - EventBridge は時刻を日本時間に変換できないため、失敗の通知だけは UTC と明記する。
 - Amazon Q Developer が、末尾に custom notification であることを示す 1 行を足す [1]。
 
