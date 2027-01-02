@@ -233,7 +233,7 @@ IAM の変更、`secret/*`、Lambda の設定の変更、ファイルの削除�
 | 変更の有無の判定 | 一時的な git repository を使う単体テスト |
 | Terraform | `npm run check:infra` |
 | workflow の構文 | `actionlint`（作成時に実施。1.7.12 は `queue` に未対応で、その 2 件だけを指摘する） |
-| OIDC の認証、権限の過不足、実際の配信 | AWS 上でだけ確かめられる（手順書の 7 章） |
+| OIDC の認証、権限の過不足、実際の配信 | AWS 上で確認した（[結合テスト仕様書](../../test/integration-test-spec.xlsx)） |
 
 ## 11. 出典
 

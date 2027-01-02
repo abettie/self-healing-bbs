@@ -262,7 +262,8 @@ channel の ID と workspace の ID は、git 管理外の `infra/terraform.tfva
 | エージェントとインシデント処理の失敗の通知 | rule の条件と文面を AWS の event の例に当てはめる単体テスト（EventBridge は模擬） |
 | 環境変数がないときの動作 | `notify.ts` の単体テスト |
 | Terraform | `npm run check:infra` |
-| Slack での見え方、権限、中継 | AWS 上でだけ確かめられる（手順書の 3 章、T17） |
+| テスト送信と調査結果の通知の Slack での見え方、権限 | AWS 上で確認した（[結合テスト仕様書](../../test/integration-test-spec.xlsx)） |
+| 検知、回復、失敗の通知の送信と中継 | 未確認。実際の障害が起きたときに確かめる |
 
 ## 11. 出典
 

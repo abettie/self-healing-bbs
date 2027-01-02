@@ -187,7 +187,7 @@ sequenceDiagram
 |---|---|
 | Terraform | `npm run check:infra`（`fmt`、`validate`） |
 | 画面遷移の書き換え | `infra/modules/site/spa-rewrite.test.ts` |
-| 実際の動作 | 構築手順の「確認」。AWS 上でだけ確かめられる |
+| 実際の動作 | 構築手順の「確認」。AWS 上で確認した（[結合テスト仕様書](../../test/integration-test-spec.xlsx)） |
 
 ## 9. 出典
 

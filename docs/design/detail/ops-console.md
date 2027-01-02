@@ -252,7 +252,7 @@ timeout は 10 秒、memory は 256 MB である。HTTP API の throttling は�
 | 権限と独立性 | Terraform とコードを読む単体テスト |
 | 各画面、外部の文字列、未ログインからの移動、掲示板の停止中、apply の前 | jsdom で画面を操作する。API は MSW で mock にする |
 | CSP の下での表示、スマートフォンの幅、配色 | 開発時に、偽の Cognito と API を使い Chromium で確認した（CI には入れない） |
-| authorizer、IAM の条件、CloudFront の経路 | AWS 上でだけ確かめられる（T17） |
+| authorizer、IAM の条件、CloudFront の経路 | AWS 上で確認した（[結合テスト仕様書](../../test/integration-test-spec.xlsx)） |
 
 ## 11. 出典
 

@@ -579,6 +579,49 @@ describe('list_config_changes', () => {
     expect(sleeps).toHaveLength(19);
     for (const { output } of records) expect(JSON.parse(output)).toMatchObject({ truncated: true });
   });
+
+  const delayNote = 'CloudTrail の記録は平均約 5 分遅れる';
+
+  test('上限に達したら、読み取りも含む最も古い時刻より前が未確認だと伝える', async () => {
+    const oldest = trailEvent({}, { minutesAgo: 50, readOnly: 'true' });
+    let page = 0;
+    const { call } = setup({
+      LookupEventsCommand: () => ({
+        Events: ++page === 10 ? [oldest] : [trailEvent({}, { minutesAgo: page })],
+        NextToken: 'more',
+      }),
+    });
+    const { output } = await call('list_config_changes', input);
+
+    expect(output.truncated).toBe(true);
+    expect(output.notes).toEqual([
+      delayNote,
+      `件数の上限に達したため、${oldest.EventTime.toISOString()} より前の操作は調べていない`,
+    ]);
+  });
+
+  test('lookup が複数の対象は、上限に達しても時刻を示さない', async () => {
+    const { call } = setup({
+      LookupEventsCommand: () => ({ Events: [trailEvent({})], NextToken: 'more' }),
+    });
+    const { output } = await call('list_config_changes', { ...input, area: 'app_config' });
+
+    expect(output.notes).toEqual([delayNote, '件数の上限に達したため、調べていない操作がある']);
+  });
+
+  test('上限に達していなければ、遅れの説明だけを付ける', async () => {
+    let page = 0;
+    const { call } = setup({
+      LookupEventsCommand: () => ({
+        Events: [trailEvent({})],
+        NextToken: ++page < 10 ? 'more' : undefined,
+      }),
+    });
+    const { output } = await call('list_config_changes', input);
+
+    expect(output.truncated).toBe(false);
+    expect(output.notes).toEqual([delayNote]);
+  });
 });
 
 describe('コードの読み取り', () => {

@@ -226,7 +226,7 @@ base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 | accessibility | axe-core（配色を除く）と、label や role での要素の取得 |
 | build | CI の `npm run build` |
 | CSP の下での動作、画面幅、実際の Amplify の通信 | 開発時に、偽の Cognito と API を使い Chromium で一度確認した（CI には入れない） |
-| 実際の Cognito と CloudFront | AWS 上でだけ確かめられる（T09） |
+| 実際の Cognito と CloudFront | AWS 上で確認した（[結合テスト仕様書](../../test/integration-test-spec.xlsx)） |
 
 ## 9. 出典
 

@@ -114,6 +114,15 @@ const toChange = (event: Event, detail: Record<string, unknown>) => ({
   parameters: parametersOf(detail.requestParameters),
 });
 
+// 件数の上限で打ち切ったときに、どこまで調べたかを伝える
+const truncationNote = (events: Event[], singleLookup: boolean) => {
+  const times = events.flatMap((event) => (event.EventTime ? [event.EventTime.getTime()] : []));
+  // lookup が複数のときは、lookup ごとに調べ終えた時刻が違う
+  return singleLookup && times.length > 0
+    ? `件数の上限に達したため、${new Date(Math.min(...times)).toISOString()} より前の操作は調べていない`
+    : '件数の上限に達したため、調べていない操作がある';
+};
+
 const createThrottle = () => {
   let tail: Promise<unknown> = Promise.resolve();
   let lastStart = -Infinity;
@@ -209,7 +218,10 @@ export const createListConfigChanges = () => {
       return {
         data: { unrelated_changes: unrelated },
         items: { key: 'events', values: changes },
-        notes: ['CloudTrail の記録は平均約 5 分遅れる'],
+        notes: [
+          'CloudTrail の記録は平均約 5 分遅れる',
+          ...(truncated ? [truncationNote(events, area.lookups.length === 1)] : []),
+        ],
         truncated,
       };
     },
