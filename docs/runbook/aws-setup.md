@@ -12,7 +12,7 @@ AWS 環境を最初に作るときの手順である。上から順に実行す�
 | フェーズ 2 の準備（UW-4、UW-5、UW-6） | [監視](monitoring.md) 1 章、[Slack](slack.md) 1〜2 章、[調査エージェント](investigator.md) 1〜2 章 | フェーズ 2 の開始まで |
 | フェーズ 2 の開始（UW-7、UW-13） | **[フェーズ 2 の開始手順](phase2-start.md)** | 準備の後 |
 
-初日は 1〜5 章、7 章、8 章の順に進める。費用は、フェーズ 2 まで含めて月 1 USD 未満の見込みで（[基本設計書](../design/basic-design.md) 11 章）、apply した時から発生し始める。2 章の bucket の費用はごくわずかである。
+初日は 1〜5 章、7 章、8 章の順に進める。費用は、フェーズ 2 まで含めて月 1 USD 未満（既存の hosted zone の費用を除く）の見込みで（[基本設計書](../design/basic-design.md) 11 章）、apply した時から発生し始める。2 章の bucket の費用はごくわずかである。
 
 ## 1. 前提の確認
 
@@ -37,6 +37,20 @@ aws route53 list-hosted-zones-by-name --dns-name sandbox01.makedara.work --max-i
 ```
 
 `sandbox01.makedara.work.  False` と表示されれば正しい。
+
+hosted zone の費用も予算で数えるため、tag を付ける。Terraform の管理外なので手動で行う。**直前の確認で名前が正しいことを確かめてから**実行する（一致する zone がないと、次の zone が返るため）。ほかの tag は残る。
+
+```bash
+ZONE_ID=$(aws route53 list-hosted-zones-by-name --dns-name sandbox01.makedara.work --max-items 1 \
+  --query 'HostedZones[0].Id' --output text)
+ZONE_ID=${ZONE_ID##*/}   # 先頭の /hostedzone/ を除く
+
+aws route53 change-tags-for-resource --resource-type hostedzone --resource-id "$ZONE_ID" \
+  --add-tags Key=Project,Value=self-healing-bbs
+
+# 確認
+aws route53 list-tags-for-resource --resource-type hostedzone --resource-id "$ZONE_ID"
+```
 
 > この手順書のコマンドは、アカウント ID や bucket 名を表示することがある。repository は公開されているため、出力を Issue や PR に貼らない。
 
@@ -67,6 +81,10 @@ aws s3api put-bucket-encryption --bucket "$TFSTATE_BUCKET" \
   --server-side-encryption-configuration \
   '{"Rules":[{"ApplyServerSideEncryptionByDefault":{"SSEAlgorithm":"AES256"}}]}'
 
+# 費用を予算で数えるための tag（Terraform の管理外なので手動で付ける。既存の bucket では tag 全体が置き換わる）
+aws s3api put-bucket-tagging --bucket "$TFSTATE_BUCKET" \
+  --tagging 'TagSet=[{Key=Project,Value=self-healing-bbs}]'
+
 # bucket 名を Terraform に渡すファイルを作る
 echo "bucket = \"$TFSTATE_BUCKET\"" > infra/backend.hcl
 ```
@@ -77,9 +95,10 @@ echo "bucket = \"$TFSTATE_BUCKET\"" > infra/backend.hcl
 aws s3api get-public-access-block --bucket "$TFSTATE_BUCKET"
 aws s3api get-bucket-versioning --bucket "$TFSTATE_BUCKET"
 aws s3api get-bucket-encryption --bucket "$TFSTATE_BUCKET"
+aws s3api get-bucket-tagging --bucket "$TFSTATE_BUCKET"
 ```
 
-4 つの `Block` / `Ignore` / `Restrict` がすべて `true`、versioning が `Enabled`、暗号化が `AES256` なら正しい。
+4 つの `Block` / `Ignore` / `Restrict` がすべて `true`、versioning が `Enabled`、暗号化が `AES256`、tag の `Project` が `self-healing-bbs` なら正しい。
 
 ## 3. 変数の値を用意する
 
@@ -158,13 +177,15 @@ done
 
 ## 6. 予算の通知を有効にする
 
-予算は tag `Project` の付いた費用だけを数える。tag を有効にするまでは費用が 0 と計算され、**通知は届かない**。tag は、リソースを作ってから一覧に現れるまで最大 24 時間かかるため、apply の翌日以降に行う。
+予算の上限は月 1.5 USD（プロジェクト自体の目安の 1 USD と、既存の hosted zone の 0.50 USD）で、tag `Project` の付いた費用だけを数える。tag を有効にするまでは費用が 0 と計算され、**通知は届かない**。tag は、リソースを作ってから一覧に現れるまで最大 24 時間かかるため、apply の翌日以降に行う。
 
 1. AWS コンソールで [Cost allocation tags](https://console.aws.amazon.com/billing/home#/tags) を開く。
 2. 「User-defined cost allocation tags」で `Project` を選び、「Activate」を押す。
 3. さらに翌日以降、[Budgets](https://console.aws.amazon.com/billing/home#/budgets) で予算の実績が表示されることを確認する。
 
-AWS Organizations を使っている場合、この操作は管理アカウントで行う。
+AWS Organizations を使っている場合、tag の有効化（手順 1・2）は支払いを管理する管理アカウントで行い、実績の確認（手順 3）は対象のアカウントで行う。ほかのアカウントで有効化の画面を操作すると、「アクセスが拒否されました」「コスト配分タグは、支払いアカウントレベルで管理されます」と表示される。
+
+費用の見込みは約 0.95 USD（上限の約 63%）なので、実績 50%（0.75 USD）の通知は平常時にも届く見込みで、対応は不要である。80%（1.2 USD）以上の通知が届いたら、費用の内訳を確認する。
 
 ## 7. アプリのデプロイ
 

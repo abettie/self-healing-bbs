@@ -49,7 +49,7 @@ flowchart TD
 | 自動調査を止める | [調査エージェントの手順書](docs/runbook/investigator.md) 5 章 |
 | すべて削除する | [AWS 環境の構築手順](docs/runbook/aws-setup.md) 10 章 |
 
-費用の目安は、AWS が月約 0.45 USD の見込み、AI（Claude API）が上限の月 5 USD です。
+費用の目安は、AWS が月約 0.45 USD の見込み（既存の hosted zone の月 0.50 USD を除く）、AI（Claude API）が上限の月 5 USD です。
 
 ## 進め方
 

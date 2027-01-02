@@ -157,7 +157,7 @@ AI の評価（成功率の測定、モデル間の比較）は行わない。
 |---|---|---|
 | コスト | EC2 と RDS は使わず、サーバレスで構成する | 指定 |
 | コスト | 待機中に課金される構成（NAT Gateway、ALB、常時起動コンテナなど）を避ける | 補完 |
-| コスト | 月額の目安は、AWS（AI を除く）1 USD 以内、AI 5 USD 以内。AWS は AWS Budgets で超過前に通知し、AI は Claude Console の spend limit と S-3 で制限する。既存 hosted zone の費用は含めない | 指定・補完 |
+| コスト | 月額の目安は、AWS（AI と既存 hosted zone を除く）1 USD 以内、AI 5 USD 以内。AWS は AWS Budgets で超過前に通知し、AI は Claude Console の spend limit と S-3 で制限する。AWS の予算の上限は、目安に既存 hosted zone の月 0.50 USD を足した 1.5 USD とする | 指定・補完 |
 | 性能 | スペックは最低限とする。同時利用は数人を想定し、cold start による遅延は許容する | 指定・補完 |
 | 可用性 | SLA は設けない | 補完 |
 | セキュリティ | 全通信を HTTPS とし、認可は API 側で検証する。秘密情報を repository に含めない | 補完 |
@@ -278,6 +278,7 @@ Plan、Issue 作成、実装、テスト、PR 作成、マージまでを AI が
 | 2026-12-28 | 障害の注入と、AI の評価（繰り返し試行、モデル比較）は行わない |
 | 2026-12-28 | 開発は AI が Plan からマージまで自律的に進める。コードレビューと、AWS 環境のローカル再現は行わない |
 | 2026-12-28 | 開発言語は TypeScript とする（frontend と backend で統一） |
+| 2027-01-02 | 既存 hosted zone の費用も予算で数え、AWS Budgets の上限を月 1.5 USD とする。プロジェクト自体の目安の月 1 USD は変えない |
 
 未決事項は、通知先の Slack channel と連携方式である（フェーズ 2 の設計時に決める）。
 
