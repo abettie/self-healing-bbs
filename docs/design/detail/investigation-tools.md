@@ -148,6 +148,7 @@ sequenceDiagram
 | log の page | 10 | 一致が少ないと空の page が続くため [4] |
 | CloudTrail の page | 1 回 10。呼び出しは 1 つずつ、0.6 秒以上あける | アカウント全体で毎秒 2 回まで [5] |
 
+- CloudTrail の page が上限に達したら、`notes` に調べ終えた期間の始まりを書き、それより前は未確認だと伝える。lookup が複数の `app_config` では時刻を示さず、調べていない操作があるとだけ書く。
 - 時間の上限と、呼び出し側の中断のどちらでも、途中の AWS の呼び出しを止める。
 - 失敗しても例外を投げず、`isError: true` の記録を返す。AWS のエラーは、ARN を含む message を捨て、エラーの名前だけを返す。
 
@@ -294,7 +295,7 @@ const content = records.map(toToolResult);
 - 直近の変更は CloudTrail に現れないことがある（平均約 5 分の遅れ）。現在の設定と `infra/` の比較を主な手段とする。
 - 管理 policy（`bbs-api` の role に付けた場合）は、名前だけを返し、中身は読めない。本来は付いていない。
 - CloudTrail が対象のリソースの名前や ID を記録しない操作は、「関係しない操作」として数える。
-- 実際の権限の過不足、CloudTrail の項目の形、log の件数は、AWS 上でだけ確かめられる。
+- 実際の権限の過不足、CloudTrail の項目の形、log の件数は、AWS 上でだけ確かめられる。12 個のうち 5 個（アラーム、metric、log、デプロイ履歴、設定変更の履歴）は、AWS 上で動作を確認した（[結合テスト仕様書](../../test/integration-test-spec.xlsx)）。残りの 7 個は未確認である。
 
 ## 13. 出典
 

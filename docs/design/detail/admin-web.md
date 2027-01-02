@@ -125,6 +125,6 @@ flowchart TD
 | 一覧、詳細、削除、途中の失敗からの再実行 | 同上。API は MSW で mock にする |
 | API での認可 | 掲示板 API の単体テスト（[掲示板 API](posts-api.md) 8 章） |
 | CSP の下での表示、画面幅 | 開発時に、偽の Cognito と API を使い Chromium で一度確認した（CI には入れない） |
-| 実際の token の `cognito:groups`、CloudFront | AWS 上でだけ確かめられる（T09） |
+| 実際の token の `cognito:groups`、CloudFront | AWS 上で確認した（[結合テスト仕様書](../../test/integration-test-spec.xlsx)） |
 
 ログインのエラーの文言など、共通の部分はユーザサービス画面のテストで確かめる。

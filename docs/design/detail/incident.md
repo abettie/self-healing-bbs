@@ -251,7 +251,8 @@ timeout は 30 秒、memory は 256 MB である。
 | 同時の event、重複、順序の入れ替わり、途中の失敗と再試行 | メモリ上の store を使う handler の単体テスト |
 | table への条件付き書き込み | 実際の SDK に偽の応答を返す単体テスト。作成時には DynamoDB Local でも、同時の実行を含めて確認した |
 | Terraform | `npm run check:infra` |
-| 実際の event、権限、定期実行、TTL | AWS 上でだけ確かめられる（T17） |
+| 実際の event、権限、定期実行 | AWS 上で確認した（[結合テスト仕様書](../../test/integration-test-spec.xlsx)） |
+| インシデントの作成から回復まで、TTL による実際の削除 | 未確認。実際の障害が起きたときと、保持期間の後に確かめる |
 
 ## 13. 出典
 

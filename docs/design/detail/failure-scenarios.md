@@ -156,11 +156,11 @@ sequenceDiagram
 
 | 内容 | 確かめる場所 |
 |---|---|
-| 実際の IAM の評価、role の引き受け（信頼 policy と resource policy は見ない） | 疎通確認（T17） |
-| 実際の log、CloudTrail の項目の形と件数 | 疎通確認（T17）、実際の障害 |
-| アラームが鳴るか（鳴るアラームはシナリオで指定し、metric からは判定しない）、鳴るまでの時間、EventBridge の配送 | 監視の有効化の後（T17）、実際の障害 |
+| 実際の IAM の評価、role の引き受け（信頼 policy と resource policy は見ない） | 引き受けと、使われた tool の範囲は AWS 上で確認した（[結合テスト仕様書](../../test/integration-test-spec.xlsx)）。残りは未確認 |
+| 実際の log、CloudTrail の項目の形と件数 | 正常時の範囲は AWS 上で確認した（[結合テスト仕様書](../../test/integration-test-spec.xlsx)）。障害時は未確認 |
+| アラームが鳴るか（鳴るアラームはシナリオで指定し、metric からは判定しない）、鳴るまでの時間、EventBridge の配送 | 有効化の直後の状態の変化が EventBridge で届くことは AWS 上で確認した（[結合テスト仕様書](../../test/integration-test-spec.xlsx)）。発報と検知時間は未確認（実際の障害） |
 | Slack での表示 | [フェーズ 2 の開始手順](../../runbook/phase2-start.md) 7 章 |
-| Claude の応答、費用、報告の質 | 疎通確認（T17）、実際の障害 |
+| Claude の応答、費用、報告の質 | 正常時は AWS 上で確認した（[結合テスト仕様書](../../test/integration-test-spec.xlsx)）。障害時の質は未確認（実際の障害） |
 
 偽の AWS の応答は公式文書に基づくが、本物との違いは残りうる。違いが見つかったら、偽の応答を直してから修正する。
 

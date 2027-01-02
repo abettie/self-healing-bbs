@@ -4,6 +4,53 @@
 
 題材として、ログインとスレッド機能だけを備えた掲示板を AWS のサーバレス構成で作ります。詳しくは[要求定義](docs/requirements.md)を参照してください。
 
+## 状態
+
+フェーズ 1（掲示板、管理画面の投稿管理）とフェーズ 2（監視、Slack 通知、AI の自動調査）の開発が完了し、AWS で稼働中です。
+
+結合テストの結果は[結合テスト仕様書](docs/test/integration-test-spec.xlsx)にあります。不合格はありませんが、検知時間の実測や、障害の検知から回復までの流れなど、未実施の項目があります。障害の注入はしないため、実際の障害での確認は、障害が起きたときに行います。
+
+## しくみ
+
+```mermaid
+flowchart TD
+    U["利用者"] --> B["掲示板"]
+    M["外形監視とアラーム"] -->|監視| B
+    M -->|検知| I["インシデントの記録"]
+    I --> A["AI の調査（読み取り専用）"]
+    A --> R["Slack と管理画面"]
+    R --> H["人が復旧"]
+    H --> B
+```
+
+## 使い方
+
+| 画面 | 用途 |
+|---|---|
+| [掲示板](https://bbs.sandbox01.makedara.work/) | スレッドと返信の閲覧、投稿、自分の投稿の削除 |
+| [管理画面](https://bbs-admin.sandbox01.makedara.work/) | 投稿の削除、インシデントと調査結果の確認、自動調査の停止 |
+
+どちらもログインが必要です。アカウントは管理者が発行し、自己登録はできません（[構築手順](docs/runbook/aws-setup.md) 8 章）。
+
+障害のときは、次の順に進みます。
+
+1. Slack に通知が届きます。
+2. 管理画面で調査結果を確認します。
+3. 人が復旧します。AI は調査と報告だけを行います。
+
+| したいこと | 手順書 |
+|---|---|
+| 一から構築する | [AWS 環境の構築手順](docs/runbook/aws-setup.md) |
+| フェーズ 2（監視と自動調査）を始める | [フェーズ 2 の開始手順](docs/runbook/phase2-start.md) |
+| デプロイする、前の version に戻す | [デプロイの運用手順](docs/runbook/deploy.md) |
+| 監視を止める、再開する | [監視の開始と運用の手順](docs/runbook/monitoring.md) 4 章、2 章 |
+| Slack の通知を設定する | [Slack 通知の設定手順](docs/runbook/slack.md) |
+| API key を更新する | [調査エージェントの手順書](docs/runbook/investigator.md) 1.4、2 章 |
+| 自動調査を止める | [調査エージェントの手順書](docs/runbook/investigator.md) 5 章 |
+| すべて削除する | [AWS 環境の構築手順](docs/runbook/aws-setup.md) 10 章 |
+
+費用の目安は、AWS が月約 0.45 USD の見込み、AI（Claude API）が上限の月 5 USD です。
+
 ## 進め方
 
 Plan、Issue 作成、実装、テスト、PR 作成、マージまでを AI（Claude Code）が自律的に進めます。ユーザーは、判断が必要なときや情報が足りないときの確認に答え、ユーザーにしかできない操作を行います。
@@ -43,7 +90,7 @@ flowchart TD
 - 作業 branch は `master` から作り、PR も `master` に向けます。
 - PR の本文に `Close #{Issue番号}` を入れ、マージ時に Issue を閉じます。
 - マージコミットは作らず、squash merge で履歴を一直線に保ちます。
-- `master` へのマージで、AWS に自動でデプロイします（有効にするまでは動きません）。
+- `master` へのマージで、AWS に自動でデプロイします。
 - コードレビューは行わず、静的チェックと自動テストの成功をマージの条件とします。
 - Terraform の plan / apply はユーザーが実行します。
 
@@ -79,17 +126,13 @@ TypeScript は、typescript-eslint が 7 系に未対応のため、6.0 系を�
 
 ## ドキュメント
 
-| 文書 | 保存先 | 状態 |
-|---|---|---|
-| 要求定義 | [docs/requirements.md](docs/requirements.md) | 作成済み |
-| タスク一覧 | [docs/tasks.md](docs/tasks.md) | 作成済み |
-| 作業記録 | [docs/work-log.md](docs/work-log.md) | 作成済み |
-| 基本設計書 | [docs/design/basic-design.md](docs/design/basic-design.md) | 作成済み |
-| 詳細設計書 | [docs/design/detail/](docs/design/detail/) | 機能ごとに追加中 |
-| AWS 環境の構築手順 | [docs/runbook/aws-setup.md](docs/runbook/aws-setup.md) | 作成済み |
-| フェーズ 2 の開始手順 | [docs/runbook/phase2-start.md](docs/runbook/phase2-start.md) | 作成済み |
-| デプロイの運用手順 | [docs/runbook/deploy.md](docs/runbook/deploy.md) | 作成済み |
-| 監視の開始と運用の手順 | [docs/runbook/monitoring.md](docs/runbook/monitoring.md) | 作成済み |
-| Slack 通知の設定手順 | [docs/runbook/slack.md](docs/runbook/slack.md) | 作成済み |
-| 調査エージェントの準備と運用の手順 | [docs/runbook/investigator.md](docs/runbook/investigator.md) | 作成済み |
-| 結合テスト仕様書（Excel） | [docs/test/integration-test-spec.xlsx](docs/test/integration-test-spec.xlsx) | フェーズ 1 を作成済み |
+手順書は[使い方](#使い方)の表を参照してください。
+
+| 文書 | 保存先 |
+|---|---|
+| 要求定義 | [docs/requirements.md](docs/requirements.md) |
+| 基本設計書 | [docs/design/basic-design.md](docs/design/basic-design.md) |
+| 詳細設計書 | [docs/design/detail/](docs/design/detail/) |
+| 結合テスト仕様書（Excel） | [docs/test/integration-test-spec.xlsx](docs/test/integration-test-spec.xlsx) |
+| タスク一覧 | [docs/tasks.md](docs/tasks.md) |
+| 作業記録 | [docs/work-log.md](docs/work-log.md) |

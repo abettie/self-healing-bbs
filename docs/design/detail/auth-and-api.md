@@ -234,7 +234,7 @@ sequenceDiagram
 | DynamoDB の失敗の log | 実際の SDK に、偽の応答を返す単体テスト |
 | アプリ設定の読み込みと誤り | 単体テスト |
 | Terraform | `npm run check:infra` |
-| authorizer、ログイン、`cognito:groups` の実際の形 | AWS 上でだけ確かめられる（構築手順と T09） |
+| authorizer、ログイン、`cognito:groups` の実際の形 | AWS 上で確認した（[結合テスト仕様書](../../test/integration-test-spec.xlsx)） |
 
 ## 9. 出典
 
