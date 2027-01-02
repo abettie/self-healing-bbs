@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { http, HttpResponse } from 'msw';
@@ -54,6 +54,12 @@ export const renderApp = (app: ReactNode, path: string) => {
 };
 
 export const heading = (name: string) => screen.findByRole('heading', { level: 1, name });
+
+/** 見出しへの focus は、表示の直後の effect で移るので、移るまで待つ。 */
+export const expectHeadingFocused = async (name: string) => {
+  const element = await heading(name);
+  await waitFor(() => expect(document.activeElement).toBe(element));
+};
 
 export const button = (name: string) => screen.getByRole('button', { name });
 

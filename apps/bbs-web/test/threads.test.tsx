@@ -7,6 +7,7 @@ import {
   apiFailure,
   button,
   detailResponse,
+  expectHeadingFocused,
   expectNoViolations,
   heading,
   listResponse,
@@ -126,7 +127,7 @@ describe('作成', () => {
     const { user } = openSignedIn();
     await user.click(await screen.findByRole('link', { name: 'スレッドを作成' }));
     await heading('スレッドの作成');
-    expect(document.activeElement?.textContent).toBe('スレッドの作成');
+    await expectHeadingFocused('スレッドの作成');
     await expectNoViolations();
     await user.type(screen.getByLabelText('題名'), '題名1');
     await user.type(screen.getByLabelText('本文'), '本文です');
@@ -152,7 +153,7 @@ describe('詳細', () => {
     const texts = container.querySelectorAll('.text');
     expect([...texts].map((e) => e.textContent)).toEqual([body, body]);
     expect(container.querySelector('img, b')).toBeNull();
-    expect(document.activeElement?.textContent).toBe('<b>題</b>');
+    await expectHeadingFocused('<b>題</b>');
     await expectNoViolations();
   });
 
