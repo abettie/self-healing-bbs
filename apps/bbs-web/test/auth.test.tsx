@@ -6,6 +6,7 @@ import {
   authModule,
   button,
   CONFIG,
+  expectHeadingFocused,
   expectNoViolations,
   heading,
   login,
@@ -44,7 +45,7 @@ describe('ログイン', () => {
     );
     expect(button('ログイン').closest('form')?.method).toBe('post');
     expect(document.title).toBe('ログイン | 掲示板');
-    expect(document.activeElement?.textContent).toBe('ログイン');
+    await expectHeadingFocused('ログイン');
     await expectNoViolations();
   });
 
