@@ -1,7 +1,7 @@
 resource "aws_budgets_budget" "monthly" {
   name         = "${local.project}-monthly"
   budget_type  = "COST"
-  limit_amount = "1"
+  limit_amount = "1.5" # プロジェクトの目安 1 USD + 既存の hosted zone 0.50 USD
   limit_unit   = "USD"
   time_unit    = "MONTHLY"
 
