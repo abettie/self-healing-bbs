@@ -133,6 +133,7 @@ TypeScript は、typescript-eslint が 7 系に未対応のため、6.0 系を�
 | 要求定義 | [docs/requirements.md](docs/requirements.md) |
 | 基本設計書 | [docs/design/basic-design.md](docs/design/basic-design.md) |
 | 詳細設計書 | [docs/design/detail/](docs/design/detail/) |
+| 解説文書（Cognito とのやり取り） | [docs/guide/cognito.md](docs/guide/cognito.md) |
 | 結合テスト仕様書（Excel） | [docs/test/integration-test-spec.xlsx](docs/test/integration-test-spec.xlsx) |
 | タスク一覧 | [docs/tasks.md](docs/tasks.md) |
 | 作業記録 | [docs/work-log.md](docs/work-log.md) |
